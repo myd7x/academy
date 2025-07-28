@@ -223,11 +223,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Payment routes
   app.get("/api/payments", async (req, res) => {
     try {
-      const payments = await storage.getPayments();
-      res.json(payments);
+      const playerId = req.query.playerId as string;
+      if (playerId) {
+        // Fetch payments for specific player
+        const payments = await storage.getPlayerPayments(playerId);
+        res.json(payments);
+      } else {
+        // Fetch all payments
+        const payments = await storage.getPayments();
+        res.json(payments);
+      }
     } catch (error) {
       console.error("Error fetching payments:", error);
       res.status(500).json({ message: "Failed to fetch payments" });
+    }
+  });
+
+  app.post("/api/payments", async (req, res) => {
+    try {
+      const paymentData = insertPaymentSchema.parse(req.body);
+      const payment = await storage.createPayment(paymentData);
+      res.status(201).json(payment);
+    } catch (error) {
+      console.error("Error creating payment:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create payment" });
     }
   });
 

@@ -58,7 +58,13 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
 
   // Fetch selected player's payment details
   const { data: playerPayments } = useQuery({
-    queryKey: ["/api/payments", selectedPlayerId],
+    queryKey: ["/api/payments", "player", selectedPlayerId],
+    queryFn: async () => {
+      if (!selectedPlayerId) return [];
+      const response = await fetch(`/api/payments?playerId=${selectedPlayerId}`);
+      if (!response.ok) throw new Error('Failed to fetch payments');
+      return response.json();
+    },
     enabled: !!selectedPlayerId && open,
   });
 
@@ -80,10 +86,9 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
         throw new Error("Player not found");
       }
 
-      // Calculate total paid so far
-      const existingPayments = (playerPayments as any)?.filter((p: any) => p.playerId === data.playerId) || [];
-      const totalPaidSoFar = existingPayments.reduce((sum: number, payment: any) => 
-        sum + parseFloat(payment.amountPaid), 0);
+      // Calculate total paid so far - playerPayments already contains payments for this player
+      const totalPaidSoFar = (playerPayments as any)?.reduce((sum: number, payment: any) => 
+        sum + parseFloat(payment.amountPaid), 0) || 0;
       
       const subscriptionFee = parseFloat(selectedPlayer.monthlySubscriptionFee);
       const newPaymentAmount = parseFloat(data.amountPaid);
@@ -129,8 +134,7 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
 
   // Calculate payment summary for selected player
   const selectedPlayer = (players as any)?.find((p: any) => p.id === form.watch("playerId"));
-  const existingPayments = (playerPayments as any)?.filter((p: any) => p.playerId === form.watch("playerId")) || [];
-  const totalPaidSoFar = existingPayments.reduce((sum: number, payment: any) => sum + parseFloat(payment.amountPaid), 0);
+  const totalPaidSoFar = (playerPayments as any)?.reduce((sum: number, payment: any) => sum + parseFloat(payment.amountPaid), 0) || 0;
   const subscriptionFee = selectedPlayer ? parseFloat(selectedPlayer.monthlySubscriptionFee) : 0;
   const remainingBalance = Math.max(0, subscriptionFee - totalPaidSoFar);
 
