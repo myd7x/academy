@@ -43,19 +43,20 @@ export default function Sidebar() {
         {navigation.map((item) => {
           const isActive = location === item.href || (item.href === "/dashboard" && location === "/");
           const Icon = item.icon;
-          
+
           return (
-            <Link key={item.name} href={item.href}>
-              <a className={`
-                flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors
-                ${isActive 
-                  ? 'text-white bg-academy-blue' 
-                  : 'text-gray-600 hover:bg-gray-100'
-                }
-              `}>
-                <Icon className="mr-3 h-5 w-5" />
-                {item.name}
-              </a>
+            
+            <Link 
+              key={item.name}
+              href={item.href} 
+              className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+                location === item.href
+                  ? "bg-blue-100 text-blue-700"
+                  : "text-gray-700 hover:bg-gray-100"
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span>{item.name}</span>
             </Link>
           );
         })}
