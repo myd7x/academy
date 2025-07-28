@@ -4,6 +4,15 @@
 
 This is a comprehensive CRM system designed for E1 Sport Champions Academy to manage players, track activities, handle payments, and manage subscription status. The application is built as a full-stack web application with a React frontend and Express.js backend, using PostgreSQL as the database with Drizzle ORM for data management.
 
+## Recent Changes
+
+### July 28, 2025 - Database Connection Fixed
+- ✓ Resolved DATABASE_URL environment variable issue
+- ✓ Created new PostgreSQL database instance
+- ✓ Applied database schema using `npm run db:push`
+- ✓ Verified application is running successfully on port 5000
+- ✓ Confirmed API endpoints are working correctly
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
