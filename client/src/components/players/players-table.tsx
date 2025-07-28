@@ -1,0 +1,125 @@
+import { useQuery } from "@tanstack/react-query";
+import { User, Eye, Edit, Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS } from "@/lib/constants";
+import { format } from "date-fns";
+
+interface PlayersTableProps {
+  searchTerm: string;
+  activityFilter: string;
+}
+
+export default function PlayersTable({ searchTerm, activityFilter }: PlayersTableProps) {
+  const { data: players, isLoading } = useQuery({
+    queryKey: ["/api/players", { activity: activityFilter }],
+  });
+
+  const filteredPlayers = (players as any)?.filter((player: any) => {
+    const matchesSearch = player.fullName.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesActivity = !activityFilter || player.activity === activityFilter;
+    return matchesSearch && matchesActivity;
+  }) || [];
+
+  if (isLoading) {
+    return (
+      <div className="overflow-x-auto">
+        <div className="min-w-full animate-pulse">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="h-16 border-b border-gray-200 bg-gray-50"></div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="min-w-full divide-y divide-gray-200">
+        <thead className="bg-gray-50">
+          <tr>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Player
+            </th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Activity
+            </th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Subscription
+            </th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Payment Status
+            </th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Sessions
+            </th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Actions
+            </th>
+          </tr>
+        </thead>
+        <tbody className="bg-white divide-y divide-gray-200">
+          {filteredPlayers.map((player: any) => {
+            const activity = ACTIVITIES[player.activity as keyof typeof ACTIVITIES];
+            const age = new Date().getFullYear() - new Date(player.dateOfBirth).getFullYear();
+            
+            return (
+              <tr key={player.id}>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center">
+                      <User className="h-5 w-5 text-gray-600" />
+                    </div>
+                    <div className="ml-4">
+                      <div className="text-sm font-medium text-gray-900">{player.fullName}</div>
+                      <div className="text-sm text-gray-500">
+                        ID: #{player.id.slice(0, 8)} • Age: {age}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                    {activity.emoji} {activity.label}
+                  </span>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                  <div>{format(new Date(player.subscriptionDate), 'MMM dd, yyyy')} - {format(new Date(player.renewalDate), 'MMM dd, yyyy')}</div>
+                  <div className="text-xs text-gray-500">Monthly Plan</div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SUBSCRIPTION_STATUS_COLORS[player.subscriptionStatus as keyof typeof SUBSCRIPTION_STATUS_COLORS]}`}>
+                    {player.subscriptionStatus === 'active' ? 'Active' : 
+                     player.subscriptionStatus === 'expired' ? 'Expired' :
+                     player.subscriptionStatus === 'renewal_due' ? 'Renewal Due' : 'Cancelled'}
+                  </span>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <div className="text-sm text-gray-900">
+                    {player.sessionsAttended}/{player.totalSessionsAllowed} attended
+                  </div>
+                  <div className="text-xs text-gray-500">
+                    {Math.max(0, player.totalSessionsAllowed - player.sessionsAttended)} remaining
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                  <Button variant="link" className="text-academy-blue hover:text-academy-blue-light p-0">
+                    <Eye className="h-4 w-4 mr-1" />
+                    View
+                  </Button>
+                  <Button variant="link" className="text-green-600 hover:text-green-700 p-0">
+                    <Edit className="h-4 w-4 mr-1" />
+                    Edit
+                  </Button>
+                  <Button variant="link" className="text-purple-600 hover:text-purple-700 p-0">
+                    <Printer className="h-4 w-4 mr-1" />
+                    Print
+                  </Button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

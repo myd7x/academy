@@ -1,0 +1,311 @@
+import { 
+  players, 
+  playerDocuments, 
+  payments, 
+  paymentInstallments, 
+  sessions,
+  type Player, 
+  type InsertPlayer,
+  type PlayerDocument,
+  type InsertPlayerDocument,
+  type Payment,
+  type InsertPayment,
+  type PaymentInstallment,
+  type InsertPaymentInstallment,
+  type Session,
+  type InsertSession
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, asc, sql, and, gte, lte, count } from "drizzle-orm";
+
+export interface IStorage {
+  // Players
+  getPlayer(id: string): Promise<Player | undefined>;
+  getPlayers(): Promise<Player[]>;
+  getPlayersByActivity(activity: string): Promise<Player[]>;
+  createPlayer(player: InsertPlayer): Promise<Player>;
+  updatePlayer(id: string, player: Partial<InsertPlayer>): Promise<Player | undefined>;
+  deletePlayer(id: string): Promise<boolean>;
+  
+  // Player Documents
+  getPlayerDocuments(playerId: string): Promise<PlayerDocument[]>;
+  createPlayerDocument(document: InsertPlayerDocument): Promise<PlayerDocument>;
+  deletePlayerDocument(id: string): Promise<boolean>;
+  
+  // Payments
+  getPayment(id: string): Promise<Payment | undefined>;
+  getPayments(): Promise<Payment[]>;
+  getPlayerPayments(playerId: string): Promise<Payment[]>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  updatePayment(id: string, payment: Partial<InsertPayment>): Promise<Payment | undefined>;
+  
+  // Payment Installments
+  getPaymentInstallments(paymentId: string): Promise<PaymentInstallment[]>;
+  createPaymentInstallment(installment: InsertPaymentInstallment): Promise<PaymentInstallment>;
+  updatePaymentInstallment(id: string, installment: Partial<InsertPaymentInstallment>): Promise<PaymentInstallment | undefined>;
+  
+  // Sessions
+  getPlayerSessions(playerId: string): Promise<Session[]>;
+  createSession(session: InsertSession): Promise<Session>;
+  updateSession(id: string, session: Partial<InsertSession>): Promise<Session | undefined>;
+  
+  // Dashboard Statistics
+  getDashboardStats(): Promise<{
+    totalPlayers: number;
+    activeSubscriptions: number;
+    pendingPayments: string;
+    monthlyRevenue: string;
+    playersByActivity: Array<{ activity: string; count: number }>;
+  }>;
+  
+  // Reports
+  getUpcomingRenewals(): Promise<Array<Player & { sessionsLeft: number }>>;
+  getRecentActivities(): Promise<Array<{
+    type: string;
+    description: string;
+    timestamp: Date;
+    playerId?: string;
+    playerName?: string;
+  }>>;
+}
+
+export class DatabaseStorage implements IStorage {
+  async getPlayer(id: string): Promise<Player | undefined> {
+    const [player] = await db.select().from(players).where(eq(players.id, id));
+    return player || undefined;
+  }
+
+  async getPlayers(): Promise<Player[]> {
+    return await db.select().from(players).orderBy(desc(players.createdAt));
+  }
+
+  async getPlayersByActivity(activity: string): Promise<Player[]> {
+    return await db.select().from(players).where(eq(players.activity, activity as any));
+  }
+
+  async createPlayer(insertPlayer: InsertPlayer): Promise<Player> {
+    const [player] = await db.insert(players).values({
+      ...insertPlayer,
+      renewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
+    }).returning();
+    return player;
+  }
+
+  async updatePlayer(id: string, playerUpdate: Partial<InsertPlayer>): Promise<Player | undefined> {
+    const [player] = await db
+      .update(players)
+      .set({ ...playerUpdate, updatedAt: new Date() })
+      .where(eq(players.id, id))
+      .returning();
+    return player || undefined;
+  }
+
+  async deletePlayer(id: string): Promise<boolean> {
+    const result = await db.delete(players).where(eq(players.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getPlayerDocuments(playerId: string): Promise<PlayerDocument[]> {
+    return await db.select().from(playerDocuments).where(eq(playerDocuments.playerId, playerId));
+  }
+
+  async createPlayerDocument(document: InsertPlayerDocument): Promise<PlayerDocument> {
+    const [doc] = await db.insert(playerDocuments).values(document).returning();
+    return doc;
+  }
+
+  async deletePlayerDocument(id: string): Promise<boolean> {
+    const result = await db.delete(playerDocuments).where(eq(playerDocuments.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getPayment(id: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
+    return payment || undefined;
+  }
+
+  async getPayments(): Promise<Payment[]> {
+    return await db.select().from(payments).orderBy(desc(payments.createdAt));
+  }
+
+  async getPlayerPayments(playerId: string): Promise<Payment[]> {
+    return await db.select().from(payments).where(eq(payments.playerId, playerId)).orderBy(desc(payments.createdAt));
+  }
+
+  async createPayment(insertPayment: InsertPayment): Promise<Payment> {
+    const receiptNumber = `E1-${new Date().getFullYear()}-${Date.now()}`;
+    const [payment] = await db.insert(payments).values({
+      ...insertPayment,
+      receiptNumber,
+    }).returning();
+    return payment;
+  }
+
+  async updatePayment(id: string, paymentUpdate: Partial<InsertPayment>): Promise<Payment | undefined> {
+    const [payment] = await db
+      .update(payments)
+      .set(paymentUpdate)
+      .where(eq(payments.id, id))
+      .returning();
+    return payment || undefined;
+  }
+
+  async getPaymentInstallments(paymentId: string): Promise<PaymentInstallment[]> {
+    return await db.select().from(paymentInstallments).where(eq(paymentInstallments.paymentId, paymentId)).orderBy(asc(paymentInstallments.installmentNumber));
+  }
+
+  async createPaymentInstallment(installment: InsertPaymentInstallment): Promise<PaymentInstallment> {
+    const [inst] = await db.insert(paymentInstallments).values(installment).returning();
+    return inst;
+  }
+
+  async updatePaymentInstallment(id: string, installmentUpdate: Partial<InsertPaymentInstallment>): Promise<PaymentInstallment | undefined> {
+    const [installment] = await db
+      .update(paymentInstallments)
+      .set(installmentUpdate)
+      .where(eq(paymentInstallments.id, id))
+      .returning();
+    return installment || undefined;
+  }
+
+  async getPlayerSessions(playerId: string): Promise<Session[]> {
+    return await db.select().from(sessions).where(eq(sessions.playerId, playerId)).orderBy(desc(sessions.sessionDate));
+  }
+
+  async createSession(session: InsertSession): Promise<Session> {
+    const [sess] = await db.insert(sessions).values(session).returning();
+    
+    // Update player's sessions attended count if attended
+    if (session.attended) {
+      await db
+        .update(players)
+        .set({ 
+          sessionsAttended: sql`${players.sessionsAttended} + 1`,
+          updatedAt: new Date()
+        })
+        .where(eq(players.id, session.playerId));
+    }
+    
+    return sess;
+  }
+
+  async updateSession(id: string, sessionUpdate: Partial<InsertSession>): Promise<Session | undefined> {
+    const [session] = await db
+      .update(sessions)
+      .set(sessionUpdate)
+      .where(eq(sessions.id, id))
+      .returning();
+    return session || undefined;
+  }
+
+  async getDashboardStats() {
+    const totalPlayersResult = await db.select({ count: count() }).from(players);
+    const totalPlayers = totalPlayersResult[0].count;
+
+    const activeSubscriptionsResult = await db
+      .select({ count: count() })
+      .from(players)
+      .where(eq(players.subscriptionStatus, 'active'));
+    const activeSubscriptions = activeSubscriptionsResult[0].count;
+
+    const pendingPaymentsResult = await db
+      .select({ 
+        total: sql<string>`COALESCE(SUM(${payments.remainingBalance}), 0)::text`
+      })
+      .from(payments)
+      .where(sql`${payments.remainingBalance} > 0`);
+    const pendingPayments = pendingPaymentsResult[0].total || '0';
+
+    const monthlyRevenueResult = await db
+      .select({ 
+        total: sql<string>`COALESCE(SUM(${payments.amountPaid}), 0)::text`
+      })
+      .from(payments)
+      .where(gte(payments.paymentDate, new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
+    const monthlyRevenue = monthlyRevenueResult[0].total || '0';
+
+    const playersByActivityResult = await db
+      .select({
+        activity: players.activity,
+        count: count()
+      })
+      .from(players)
+      .groupBy(players.activity);
+
+    return {
+      totalPlayers,
+      activeSubscriptions,
+      pendingPayments,
+      monthlyRevenue,
+      playersByActivity: playersByActivityResult,
+    };
+  }
+
+  async getUpcomingRenewals(): Promise<Array<Player & { sessionsLeft: number }>> {
+    const upcomingRenewals = await db
+      .select()
+      .from(players)
+      .where(
+        and(
+          lte(players.renewalDate, new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)), // Within 7 days
+          eq(players.subscriptionStatus, 'active')
+        )
+      )
+      .orderBy(asc(players.renewalDate));
+
+    return upcomingRenewals.map(player => ({
+      ...player,
+      sessionsLeft: Math.max(0, player.totalSessionsAllowed - player.sessionsAttended)
+    }));
+  }
+
+  async getRecentActivities() {
+    // Get recent player registrations
+    const recentPlayers = await db
+      .select({
+        id: players.id,
+        fullName: players.fullName,
+        activity: players.activity,
+        createdAt: players.createdAt
+      })
+      .from(players)
+      .orderBy(desc(players.createdAt))
+      .limit(5);
+
+    // Get recent payments
+    const recentPayments = await db
+      .select({
+        id: payments.id,
+        playerId: payments.playerId,
+        amountPaid: payments.amountPaid,
+        createdAt: payments.createdAt
+      })
+      .from(payments)
+      .innerJoin(players, eq(payments.playerId, players.id))
+      .orderBy(desc(payments.createdAt))
+      .limit(5);
+
+    const activities = [
+      ...recentPlayers.map(player => ({
+        type: 'registration',
+        description: `New player registration: ${player.fullName}`,
+        timestamp: player.createdAt,
+        playerId: player.id,
+        playerName: player.fullName
+      })),
+      ...recentPayments.map(payment => ({
+        type: 'payment',
+        description: `Payment received: $${payment.amountPaid}`,
+        timestamp: payment.createdAt,
+        playerId: payment.playerId,
+        playerName: ''
+      }))
+    ];
+
+    return activities
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      .slice(0, 10);
+  }
+}
+
+export const storage = new DatabaseStorage();

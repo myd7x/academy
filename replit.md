@@ -1,0 +1,97 @@
+# Academy CRM System
+
+## Overview
+
+This is a comprehensive CRM system designed for E1 Sport Champions Academy to manage players, track activities, handle payments, and manage subscription status. The application is built as a full-stack web application with a React frontend and Express.js backend, using PostgreSQL as the database with Drizzle ORM for data management.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Build Tool**: Vite for fast development and optimized production builds
+- **Styling**: Tailwind CSS with custom CSS variables for theming
+- **UI Components**: Radix UI primitives with shadcn/ui component library
+- **State Management**: TanStack Query (React Query) for server state management
+- **Forms**: React Hook Form with Zod validation
+- **Routing**: Wouter for lightweight client-side routing
+- **File Structure**: Component-based architecture with shared utilities
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript
+- **Database**: PostgreSQL with Neon serverless driver
+- **ORM**: Drizzle ORM for type-safe database operations
+- **File Uploads**: Multer for handling document uploads
+- **API Design**: RESTful API with structured error handling
+- **Build Process**: ESBuild for server-side bundling
+
+## Key Components
+
+### Database Schema
+The application uses a relational database with the following main entities:
+
+1. **Players Table**: Stores player information including personal details, activity type, and subscription status
+2. **Player Documents**: Handles file uploads for player documentation (ID, medical forms)
+3. **Payments**: Tracks payment records with installment support
+4. **Sessions**: Records player session attendance and tracking
+5. **Enums**: Predefined activity types, payment methods, and status indicators
+
+### Core Features
+1. **Player Management**: Registration, profile management, and activity assignment
+2. **Payment Tracking**: Subscription fees, installment payments, and receipt generation
+3. **Session Management**: Attendance tracking and subscription reminders
+4. **Activity Categorization**: Support for multiple sports and activities (Karate, Football, Swimming, etc.)
+5. **Document Management**: File upload and storage for player documents
+6. **Dashboard Analytics**: Statistics and reporting for administrative oversight
+
+### UI/UX Design
+- **Design System**: Academy-branded color scheme with blue and red theme colors
+- **Responsive Design**: Mobile-first approach with adaptive layouts
+- **Component Library**: Consistent UI components following shadcn/ui patterns
+- **File Upload**: Drag-and-drop interface for document uploads
+- **Form Validation**: Client-side validation with server-side verification
+
+## Data Flow
+
+1. **Player Registration**: Form submission → validation → database insertion → document upload
+2. **Payment Processing**: Payment data entry → calculation of remaining balance → receipt generation
+3. **Session Tracking**: Session creation → attendance recording → subscription status updates
+4. **Dashboard Updates**: Real-time statistics fetching → data aggregation → visual presentation
+
+## External Dependencies
+
+### Production Dependencies
+- **Database**: Neon PostgreSQL serverless database
+- **File Storage**: Local file system with express static serving
+- **PDF Generation**: jsPDF for receipt generation
+- **Date Handling**: date-fns for date manipulation
+- **Validation**: Zod for schema validation
+
+### Development Tools
+- **TypeScript**: Type safety across the entire application
+- **Drizzle Kit**: Database migrations and schema management
+- **Vite Plugins**: Development tooling and Replit integration
+- **PostCSS**: CSS processing with Tailwind CSS
+
+## Deployment Strategy
+
+### Development Environment
+- **Hot Reload**: Vite dev server with HMR for frontend
+- **Server Restart**: tsx for TypeScript execution with auto-restart
+- **Database Migrations**: Drizzle push command for schema updates
+
+### Production Build
+- **Frontend**: Vite build process creating optimized static assets
+- **Backend**: ESBuild bundling for Node.js deployment
+- **Static Assets**: Express static middleware for file serving
+- **Environment Variables**: Database URL and configuration management
+
+### File Upload Strategy
+- **Storage Location**: `client/public/uploads` directory
+- **File Validation**: Size limits (10MB) and type restrictions (images, PDFs)
+- **Security**: File type validation and sanitized naming
+
+The system is designed to be scalable and maintainable, with clear separation of concerns between frontend and backend, type safety throughout, and a modern development experience optimized for the Replit environment.

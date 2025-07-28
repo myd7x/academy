@@ -1,0 +1,286 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertPlayerSchema, insertPaymentSchema, insertSessionSchema } from "@shared/schema";
+import { z } from "zod";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+
+// Configure multer for file uploads
+const uploadDir = path.join(process.cwd(), 'client/public/uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: uploadDir,
+    filename: (req, file, cb) => {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+      cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+    }
+  }),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = /jpeg|jpg|png|pdf/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = allowedTypes.test(file.mimetype);
+    
+    if (mimetype && extname) {
+      return cb(null, true);
+    } else {
+      cb(new Error('Only .png, .jpg, .jpeg and .pdf format allowed!'));
+    }
+  }
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Dashboard routes
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard statistics" });
+    }
+  });
+
+  app.get("/api/dashboard/upcoming-renewals", async (req, res) => {
+    try {
+      const renewals = await storage.getUpcomingRenewals();
+      res.json(renewals);
+    } catch (error) {
+      console.error("Error fetching upcoming renewals:", error);
+      res.status(500).json({ message: "Failed to fetch upcoming renewals" });
+    }
+  });
+
+  app.get("/api/dashboard/recent-activities", async (req, res) => {
+    try {
+      const activities = await storage.getRecentActivities();
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching recent activities:", error);
+      res.status(500).json({ message: "Failed to fetch recent activities" });
+    }
+  });
+
+  // Player routes
+  app.get("/api/players", async (req, res) => {
+    try {
+      const { activity } = req.query;
+      let players;
+      
+      if (activity && typeof activity === 'string') {
+        players = await storage.getPlayersByActivity(activity);
+      } else {
+        players = await storage.getPlayers();
+      }
+      
+      res.json(players);
+    } catch (error) {
+      console.error("Error fetching players:", error);
+      res.status(500).json({ message: "Failed to fetch players" });
+    }
+  });
+
+  app.get("/api/players/:id", async (req, res) => {
+    try {
+      const player = await storage.getPlayer(req.params.id);
+      if (!player) {
+        return res.status(404).json({ message: "Player not found" });
+      }
+      
+      // Get player documents and payments
+      const documents = await storage.getPlayerDocuments(player.id);
+      const payments = await storage.getPlayerPayments(player.id);
+      const sessions = await storage.getPlayerSessions(player.id);
+      
+      res.json({
+        ...player,
+        documents,
+        payments,
+        sessions
+      });
+    } catch (error) {
+      console.error("Error fetching player:", error);
+      res.status(500).json({ message: "Failed to fetch player details" });
+    }
+  });
+
+  app.post("/api/players", upload.fields([
+    { name: 'idDocument', maxCount: 1 },
+    { name: 'medicalForm', maxCount: 1 }
+  ]), async (req, res) => {
+    try {
+      // Validate player data
+      const playerData = insertPlayerSchema.parse({
+        fullName: req.body.fullName,
+        dateOfBirth: req.body.dateOfBirth,
+        phoneNumber: req.body.phoneNumber || null,
+        email: req.body.email || null,
+        activity: req.body.activity,
+        subscriptionDate: new Date(req.body.subscriptionDate || Date.now()),
+        totalSessionsAllowed: parseInt(req.body.totalSessionsAllowed) || 8,
+      });
+
+      const player = await storage.createPlayer(playerData);
+
+      // Handle file uploads
+      const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+      
+      if (files.idDocument) {
+        const file = files.idDocument[0];
+        await storage.createPlayerDocument({
+          playerId: player.id,
+          documentType: 'id',
+          fileName: file.originalname,
+          filePath: `/uploads/${file.filename}`,
+          fileSize: file.size,
+          mimeType: file.mimetype,
+        });
+      }
+
+      if (files.medicalForm) {
+        const file = files.medicalForm[0];
+        await storage.createPlayerDocument({
+          playerId: player.id,
+          documentType: 'medical_form',
+          fileName: file.originalname,
+          filePath: `/uploads/${file.filename}`,
+          fileSize: file.size,
+          mimeType: file.mimetype,
+        });
+      }
+
+      // Create initial payment record if provided
+      if (req.body.subscriptionFee) {
+        const paymentData = {
+          playerId: player.id,
+          subscriptionFee: req.body.subscriptionFee,
+          amountPaid: req.body.amountPaid || '0',
+          remainingBalance: (parseFloat(req.body.subscriptionFee) - parseFloat(req.body.amountPaid || '0')).toString(),
+          paymentMethod: req.body.paymentMethod || 'cash',
+          description: 'Initial subscription payment',
+        };
+
+        await storage.createPayment(paymentData);
+      }
+
+      res.status(201).json(player);
+    } catch (error) {
+      console.error("Error creating player:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create player" });
+    }
+  });
+
+  app.put("/api/players/:id", async (req, res) => {
+    try {
+      const playerData = insertPlayerSchema.partial().parse(req.body);
+      const player = await storage.updatePlayer(req.params.id, playerData);
+      
+      if (!player) {
+        return res.status(404).json({ message: "Player not found" });
+      }
+      
+      res.json(player);
+    } catch (error) {
+      console.error("Error updating player:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to update player" });
+    }
+  });
+
+  app.delete("/api/players/:id", async (req, res) => {
+    try {
+      const success = await storage.deletePlayer(req.params.id);
+      
+      if (!success) {
+        return res.status(404).json({ message: "Player not found" });
+      }
+      
+      res.json({ message: "Player deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting player:", error);
+      res.status(500).json({ message: "Failed to delete player" });
+    }
+  });
+
+  // Payment routes
+  app.get("/api/payments", async (req, res) => {
+    try {
+      const payments = await storage.getPayments();
+      res.json(payments);
+    } catch (error) {
+      console.error("Error fetching payments:", error);
+      res.status(500).json({ message: "Failed to fetch payments" });
+    }
+  });
+
+  app.get("/api/payments/player/:playerId", async (req, res) => {
+    try {
+      const payments = await storage.getPlayerPayments(req.params.playerId);
+      res.json(payments);
+    } catch (error) {
+      console.error("Error fetching player payments:", error);
+      res.status(500).json({ message: "Failed to fetch player payments" });
+    }
+  });
+
+  app.post("/api/payments", async (req, res) => {
+    try {
+      const paymentData = insertPaymentSchema.parse(req.body);
+      const payment = await storage.createPayment(paymentData);
+      res.status(201).json(payment);
+    } catch (error) {
+      console.error("Error creating payment:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create payment" });
+    }
+  });
+
+  // Session routes
+  app.get("/api/sessions/player/:playerId", async (req, res) => {
+    try {
+      const sessions = await storage.getPlayerSessions(req.params.playerId);
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching player sessions:", error);
+      res.status(500).json({ message: "Failed to fetch player sessions" });
+    }
+  });
+
+  app.post("/api/sessions", async (req, res) => {
+    try {
+      const sessionData = insertSessionSchema.parse(req.body);
+      const session = await storage.createSession(sessionData);
+      res.status(201).json(session);
+    } catch (error) {
+      console.error("Error creating session:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create session" });
+    }
+  });
+
+  app.put("/api/sessions/:id", async (req, res) => {
+    try {
+      const sessionData = insertSessionSchema.partial().parse(req.body);
+      const session = await storage.updateSession(req.params.id, sessionData);
+      
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+      
+      res.json(session);
+    } catch (error) {
+      console.error("Error updating session:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to update session" });
+    }
+  });
+
+  const httpServer = createServer(app);
+
+  return httpServer;
+}
