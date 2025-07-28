@@ -118,6 +118,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     { name: 'medicalForm', maxCount: 1 }
   ]), async (req, res) => {
     try {
+      // Calculate renewal date (subscription date + 1 month)
+      const subscriptionDate = new Date(req.body.subscriptionDate || Date.now());
+      const renewalDate = new Date(subscriptionDate);
+      renewalDate.setMonth(renewalDate.getMonth() + 1);
+
+
+
       // Validate player data
       const playerData = insertPlayerSchema.parse({
         fullName: req.body.fullName,
@@ -125,8 +132,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         phoneNumber: req.body.phoneNumber || null,
         email: req.body.email || null,
         activity: req.body.activity,
-        subscriptionDate: new Date(req.body.subscriptionDate || Date.now()),
+        subscriptionDate: subscriptionDate,
+        renewalDate: renewalDate,
         totalSessionsAllowed: parseInt(req.body.totalSessionsAllowed) || 8,
+        monthlySubscriptionFee: req.body.monthlySubscriptionFee || "100",
+        discountPercentage: req.body.discountPercentage || "0",
       });
 
       const player = await storage.createPlayer(playerData);
