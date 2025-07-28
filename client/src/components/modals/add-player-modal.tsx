@@ -37,9 +37,13 @@ const addPlayerSchema = z.object({
   phoneNumber: z.string().optional(),
   email: z.string().email().optional().or(z.literal("")),
   activity: z.string().min(1, "Activity selection is required"),
-  subscriptionPlan: z.string().min(1, "Subscription plan is required"),
+  totalSessionsAllowed: z.string().min(1, "Sessions allowed is required"),
+  monthlySubscriptionFee: z.string().min(1, "Monthly fee is required"),
+  perSessionRate: z.string().min(1, "Per session rate is required"),
+  discountPercentage: z.string().optional(),
   amountPaid: z.string().min(1, "Amount paid is required"),
   paymentMethod: z.string().min(1, "Payment method is required"),
+  specialNotes: z.string().optional(),
 });
 
 type AddPlayerForm = z.infer<typeof addPlayerSchema>;
@@ -63,9 +67,13 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
       phoneNumber: "",
       email: "",
       activity: "",
-      subscriptionPlan: "",
+      totalSessionsAllowed: "8",
+      monthlySubscriptionFee: "100",
+      perSessionRate: "15",
+      discountPercentage: "0",
       amountPaid: "",
       paymentMethod: "",
+      specialNotes: "",
     },
   });
 
@@ -78,9 +86,8 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
         if (value) formData.append(key, value);
       });
 
-      // Add subscription fee based on plan
-      const plan = SUBSCRIPTION_PLANS[data.subscriptionPlan as keyof typeof SUBSCRIPTION_PLANS];
-      formData.append("subscriptionFee", plan.price.toString());
+      // Add subscription fee based on monthly fee
+      formData.append("subscriptionFee", data.monthlySubscriptionFee);
       
       // Add files if present
       if (idDocument) {
@@ -270,27 +277,82 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
               <h4 className="text-lg font-medium text-gray-900 mb-4">
                 Subscription & Payment
               </h4>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <FormField
                   control={form.control}
-                  name="subscriptionPlan"
+                  name="totalSessionsAllowed"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Subscription Plan</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select plan" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {Object.entries(SUBSCRIPTION_PLANS).map(([key, plan]) => (
-                            <SelectItem key={key} value={key}>
-                              {plan.label} - ${plan.price}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormLabel>Sessions Allowed *</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          min="1"
+                          placeholder="8" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="monthlySubscriptionFee"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Monthly Fee ($) *</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          step="0.01" 
+                          min="0"
+                          placeholder="100.00" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="perSessionRate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Per Session Rate ($) *</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          step="0.01" 
+                          min="0"
+                          placeholder="15.00" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="discountPercentage"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Discount (%)</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          step="0.01" 
+                          min="0"
+                          max="100"
+                          placeholder="0" 
+                          {...field} 
+                        />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -335,6 +397,27 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
                           ))}
                         </SelectContent>
                       </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* Special Notes */}
+              <div className="col-span-full">
+                <FormField
+                  control={form.control}
+                  name="specialNotes"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Special Notes</FormLabel>
+                      <FormControl>
+                        <textarea 
+                          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                          placeholder="Any special instructions, medical conditions, or notes about this player..."
+                          {...field} 
+                        />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}

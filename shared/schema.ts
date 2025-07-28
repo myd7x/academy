@@ -47,6 +47,20 @@ export const subscriptionStatusEnum = pgEnum('subscription_status', [
   'cancelled'
 ]);
 
+export const sessionStatusEnum = pgEnum('session_status', [
+  'scheduled',
+  'attended',
+  'missed',
+  'cancelled'
+]);
+
+export const attendanceStatusEnum = pgEnum('attendance_status', [
+  'present',
+  'absent',
+  'late',
+  'excused'
+]);
+
 // Players table
 export const players = pgTable("players", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -60,6 +74,11 @@ export const players = pgTable("players", {
   subscriptionStatus: subscriptionStatusEnum("subscription_status").notNull().default('active'),
   totalSessionsAllowed: integer("total_sessions_allowed").notNull().default(8),
   sessionsAttended: integer("sessions_attended").notNull().default(0),
+  // Flexible subscription pricing
+  monthlySubscriptionFee: decimal("monthly_subscription_fee", { precision: 10, scale: 2 }).notNull().default('100'),
+  perSessionRate: decimal("per_session_rate", { precision: 10, scale: 2 }).notNull().default('15'),
+  discountPercentage: decimal("discount_percentage", { precision: 5, scale: 2 }).default('0'),
+  specialNotes: text("special_notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -108,8 +127,15 @@ export const sessions = pgTable("sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   playerId: varchar("player_id").notNull().references(() => players.id, { onDelete: 'cascade' }),
   sessionDate: timestamp("session_date").notNull(),
-  attended: boolean("attended").notNull().default(false),
+  scheduledStartTime: timestamp("scheduled_start_time").notNull(),
+  scheduledEndTime: timestamp("scheduled_end_time").notNull(),
+  actualStartTime: timestamp("actual_start_time"),
+  actualEndTime: timestamp("actual_end_time"),
+  attendanceStatus: attendanceStatusEnum("attendance_status").notNull().default('present'),
+  sessionStatus: sessionStatusEnum("session_status").notNull().default('scheduled'),
+  instructorName: text("instructor_name"),
   notes: text("notes"),
+  sessionCost: decimal("session_cost", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

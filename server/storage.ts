@@ -46,8 +46,10 @@ export interface IStorage {
   
   // Sessions
   getPlayerSessions(playerId: string): Promise<Session[]>;
+  getAllSessions(): Promise<Session[]>;
   createSession(session: InsertSession): Promise<Session>;
   updateSession(id: string, session: Partial<InsertSession>): Promise<Session | undefined>;
+  markAttendance(sessionId: string, attendanceStatus: string, notes?: string): Promise<Session | undefined>;
   
   // Dashboard Statistics
   getDashboardStats(): Promise<{
@@ -172,20 +174,32 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(sessions).where(eq(sessions.playerId, playerId)).orderBy(desc(sessions.sessionDate));
   }
 
+  async getAllSessions(): Promise<Session[]> {
+    return await db
+      .select({
+        id: sessions.id,
+        playerId: sessions.playerId,
+        sessionDate: sessions.sessionDate,
+        scheduledStartTime: sessions.scheduledStartTime,
+        scheduledEndTime: sessions.scheduledEndTime,
+        actualStartTime: sessions.actualStartTime,
+        actualEndTime: sessions.actualEndTime,
+        attendanceStatus: sessions.attendanceStatus,
+        sessionStatus: sessions.sessionStatus,
+        instructorName: sessions.instructorName,
+        notes: sessions.notes,
+        sessionCost: sessions.sessionCost,
+        createdAt: sessions.createdAt,
+        playerName: players.fullName,
+        activity: players.activity,
+      })
+      .from(sessions)
+      .leftJoin(players, eq(sessions.playerId, players.id))
+      .orderBy(desc(sessions.sessionDate));
+  }
+
   async createSession(session: InsertSession): Promise<Session> {
     const [sess] = await db.insert(sessions).values(session).returning();
-    
-    // Update player's sessions attended count if attended
-    if (session.attended) {
-      await db
-        .update(players)
-        .set({ 
-          sessionsAttended: sql`${players.sessionsAttended} + 1`,
-          updatedAt: new Date()
-        })
-        .where(eq(players.id, session.playerId));
-    }
-    
     return sess;
   }
 
@@ -195,6 +209,31 @@ export class DatabaseStorage implements IStorage {
       .set(sessionUpdate)
       .where(eq(sessions.id, id))
       .returning();
+    return session || undefined;
+  }
+
+  async markAttendance(sessionId: string, attendanceStatus: string, notes?: string): Promise<Session | undefined> {
+    const [session] = await db
+      .update(sessions)
+      .set({ 
+        attendanceStatus: attendanceStatus as any,
+        sessionStatus: attendanceStatus === 'present' ? 'attended' : 'missed' as any,
+        notes: notes,
+      })
+      .where(eq(sessions.id, sessionId))
+      .returning();
+
+    // Update player's sessions attended count
+    if (session && attendanceStatus === 'present') {
+      await db
+        .update(players)
+        .set({ 
+          sessionsAttended: sql`${players.sessionsAttended} + 1`,
+          updatedAt: new Date()
+        })
+        .where(eq(players.id, session.playerId));
+    }
+
     return session || undefined;
   }
 
