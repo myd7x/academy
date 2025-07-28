@@ -1,0 +1,283 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { PAYMENT_METHODS } from "@/lib/constants";
+import { format } from "date-fns";
+
+const addPaymentSchema = z.object({
+  playerId: z.string().min(1, "Player selection is required"),
+  amountPaid: z.string().min(1, "Amount paid is required"),
+  paymentMethod: z.string().min(1, "Payment method is required"),
+  description: z.string().optional(),
+});
+
+type AddPaymentForm = z.infer<typeof addPaymentSchema>;
+
+interface AddPaymentModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  selectedPlayerId?: string;
+}
+
+export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }: AddPaymentModalProps) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Fetch players for selection
+  const { data: players } = useQuery({
+    queryKey: ["/api/players"],
+    enabled: open,
+  });
+
+  // Fetch selected player's payment details
+  const { data: playerPayments } = useQuery({
+    queryKey: ["/api/payments", selectedPlayerId],
+    enabled: !!selectedPlayerId && open,
+  });
+
+  const form = useForm<AddPaymentForm>({
+    resolver: zodResolver(addPaymentSchema),
+    defaultValues: {
+      playerId: selectedPlayerId || "",
+      amountPaid: "",
+      paymentMethod: "",
+      description: "",
+    },
+  });
+
+  const createPaymentMutation = useMutation({
+    mutationFn: async (data: AddPaymentForm) => {
+      // Get selected player to calculate remaining balance
+      const selectedPlayer = (players as any)?.find((p: any) => p.id === data.playerId);
+      if (!selectedPlayer) {
+        throw new Error("Player not found");
+      }
+
+      // Calculate total paid so far
+      const existingPayments = (playerPayments as any)?.filter((p: any) => p.playerId === data.playerId) || [];
+      const totalPaidSoFar = existingPayments.reduce((sum: number, payment: any) => 
+        sum + parseFloat(payment.amountPaid), 0);
+      
+      const subscriptionFee = parseFloat(selectedPlayer.monthlySubscriptionFee);
+      const newPaymentAmount = parseFloat(data.amountPaid);
+      const newTotalPaid = totalPaidSoFar + newPaymentAmount;
+      const remainingBalance = Math.max(0, subscriptionFee - newTotalPaid);
+
+      // Generate receipt number
+      const receiptNumber = `RCP-${Date.now()}`;
+
+      return apiRequest("/api/payments", "POST", {
+        playerId: data.playerId,
+        subscriptionFee: subscriptionFee.toFixed(2),
+        amountPaid: data.amountPaid,
+        remainingBalance: remainingBalance.toFixed(2),
+        paymentMethod: data.paymentMethod,
+        description: data.description || `Additional payment - ${format(new Date(), 'MMM dd, yyyy')}`,
+        receiptNumber,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/recent-activities"] });
+      toast({
+        title: "Success",
+        description: "Payment added successfully",
+      });
+      onOpenChange(false);
+      form.reset();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: AddPaymentForm) => {
+    createPaymentMutation.mutate(data);
+  };
+
+  // Calculate payment summary for selected player
+  const selectedPlayer = (players as any)?.find((p: any) => p.id === form.watch("playerId"));
+  const existingPayments = (playerPayments as any)?.filter((p: any) => p.playerId === form.watch("playerId")) || [];
+  const totalPaidSoFar = existingPayments.reduce((sum: number, payment: any) => sum + parseFloat(payment.amountPaid), 0);
+  const subscriptionFee = selectedPlayer ? parseFloat(selectedPlayer.monthlySubscriptionFee) : 0;
+  const remainingBalance = Math.max(0, subscriptionFee - totalPaidSoFar);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-xl font-semibold text-gray-900">
+            Add Payment
+          </DialogTitle>
+        </DialogHeader>
+
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* Player Selection */}
+            <FormField
+              control={form.control}
+              name="playerId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Select Player *</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose a player" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {(players as any)?.map((player: any) => (
+                        <SelectItem key={player.id} value={player.id}>
+                          {player.fullName} - {player.activity}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Payment Summary */}
+            {selectedPlayer && (
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <h4 className="font-medium text-gray-900 mb-2">Payment Summary</h4>
+                <div className="space-y-1 text-sm">
+                  <div className="flex justify-between">
+                    <span>Monthly Subscription Fee:</span>
+                    <span className="font-medium">${subscriptionFee.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Total Paid So Far:</span>
+                    <span className="font-medium">${totalPaidSoFar.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between border-t pt-1">
+                    <span>Remaining Balance:</span>
+                    <span className={`font-medium ${remainingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                      ${remainingBalance.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Payment Details */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="amountPaid"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Amount Paid ($) *</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        step="0.01" 
+                        min="0"
+                        max={remainingBalance > 0 ? remainingBalance : undefined}
+                        placeholder="0.00" 
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="paymentMethod"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Payment Method *</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select method" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {Object.entries(PAYMENT_METHODS).map(([key, method]) => (
+                          <SelectItem key={key} value={key}>
+                            {method.icon} {method.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Description */}
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description (Optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Additional payment details..." {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Action Buttons */}
+            <div className="flex justify-end space-x-4 pt-6 border-t border-gray-200">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="bg-academy-blue hover:bg-academy-blue-light text-white"
+                disabled={createPaymentMutation.isPending}
+              >
+                {createPaymentMutation.isPending ? "Adding..." : "Add Payment"}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
