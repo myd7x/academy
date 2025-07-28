@@ -76,7 +76,6 @@ export const players = pgTable("players", {
   sessionsAttended: integer("sessions_attended").notNull().default(0),
   // Flexible subscription pricing
   monthlySubscriptionFee: decimal("monthly_subscription_fee", { precision: 10, scale: 2 }).notNull().default('100'),
-  perSessionRate: decimal("per_session_rate", { precision: 10, scale: 2 }).notNull().default('15'),
   discountPercentage: decimal("discount_percentage", { precision: 5, scale: 2 }).default('0'),
   specialNotes: text("special_notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),

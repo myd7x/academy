@@ -43,7 +43,7 @@ type AddSessionForm = z.infer<typeof addSessionSchema>;
 interface AddSessionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  players: Array<{ id: string; fullName: string; activity: string; perSessionRate: string; }>;
+  players: Array<{ id: string; fullName: string; activity: string; }>;
 }
 
 export default function AddSessionModal({ open, onOpenChange, players }: AddSessionModalProps) {
@@ -70,15 +70,12 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
       const sessionDateTime = new Date(`${data.sessionDate}T${data.scheduledStartTime}`);
       const endDateTime = new Date(`${data.sessionDate}T${data.scheduledEndTime}`);
 
-      return apiRequest("/api/sessions", {
-        method: "POST",
-        body: JSON.stringify({
-          ...data,
-          sessionDate: sessionDateTime.toISOString(),
-          scheduledStartTime: sessionDateTime.toISOString(),
-          scheduledEndTime: endDateTime.toISOString(),
-          sessionCost: data.sessionCost || selectedPlayer?.perSessionRate || "0",
-        }),
+      return apiRequest("/api/sessions", "POST", {
+        ...data,
+        sessionDate: sessionDateTime.toISOString(),
+        scheduledStartTime: sessionDateTime.toISOString(),
+        scheduledEndTime: endDateTime.toISOString(),
+        sessionCost: data.sessionCost || "0",
       });
     },
     onSuccess: () => {
@@ -211,7 +208,7 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
                       <Input 
                         type="number" 
                         step="0.01"
-                        placeholder={selectedPlayer?.perSessionRate || "0.00"}
+                        placeholder="0.00"
                         {...field} 
                       />
                     </FormControl>

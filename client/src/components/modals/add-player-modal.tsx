@@ -39,7 +39,6 @@ const addPlayerSchema = z.object({
   activity: z.string().min(1, "Activity selection is required"),
   totalSessionsAllowed: z.string().min(1, "Sessions allowed is required"),
   monthlySubscriptionFee: z.string().min(1, "Monthly fee is required"),
-  perSessionRate: z.string().min(1, "Per session rate is required"),
   discountPercentage: z.string().optional(),
   amountPaid: z.string().min(1, "Amount paid is required"),
   paymentMethod: z.string().min(1, "Payment method is required"),
@@ -69,7 +68,6 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
       activity: "",
       totalSessionsAllowed: "8",
       monthlySubscriptionFee: "100",
-      perSessionRate: "15",
       discountPercentage: "0",
       amountPaid: "",
       paymentMethod: "",
@@ -317,25 +315,6 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name="perSessionRate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Per Session Rate ($) *</FormLabel>
-                      <FormControl>
-                        <Input 
-                          type="number" 
-                          step="0.01" 
-                          min="0"
-                          placeholder="15.00" 
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
 
                 <FormField
                   control={form.control}

@@ -6,12 +6,15 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
-### July 28, 2025 - Database Connection Fixed
+### July 28, 2025 - Database Connection Fixed & Per Session Rate Removed
 - ✓ Resolved DATABASE_URL environment variable issue
 - ✓ Created new PostgreSQL database instance
 - ✓ Applied database schema using `npm run db:push`
 - ✓ Verified application is running successfully on port 5000
 - ✓ Confirmed API endpoints are working correctly
+- ✓ Removed per session rate field from payment functionality and database schema
+- ✓ Updated frontend forms to remove per session rate references
+- ✓ Fixed LSP errors and type definitions
 
 ## User Preferences
 
