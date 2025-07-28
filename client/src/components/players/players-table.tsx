@@ -11,12 +11,12 @@ interface PlayersTableProps {
 
 export default function PlayersTable({ searchTerm, activityFilter }: PlayersTableProps) {
   const { data: players, isLoading } = useQuery({
-    queryKey: ["/api/players", { activity: activityFilter }],
+    queryKey: ["/api/players"],
   });
 
   const filteredPlayers = (players as any)?.filter((player: any) => {
     const matchesSearch = player.fullName.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesActivity = !activityFilter || player.activity === activityFilter;
+    const matchesActivity = !activityFilter || activityFilter === "all" || player.activity === activityFilter;
     return matchesSearch && matchesActivity;
   }) || [];
 
