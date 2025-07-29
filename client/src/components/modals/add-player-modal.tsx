@@ -37,11 +37,12 @@ const addPlayerSchema = z.object({
   phoneNumber: z.string().optional(),
   email: z.string().email().optional().or(z.literal("")),
   activity: z.string().min(1, "Activity selection is required"),
+  subscriptionDate: z.string().min(1, "Subscription date is required"),
   totalSessionsAllowed: z.string().min(1, "Sessions allowed is required"),
-  monthlySubscriptionFee: z.string().min(1, "Monthly fee is required"),
+  subscriptionFee: z.string().min(1, "Total subscription fee is required"),
   discountPercentage: z.string().optional(),
-  amountPaid: z.string().min(1, "Amount paid is required"),
-  paymentMethod: z.string().min(1, "Payment method is required"),
+  amountPaid: z.string().optional(),
+  paymentMethod: z.string().optional(),
   specialNotes: z.string().optional(),
 });
 
@@ -66,11 +67,12 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
       phoneNumber: "",
       email: "",
       activity: "",
+      subscriptionDate: new Date().toISOString().split('T')[0],
       totalSessionsAllowed: "8",
-      monthlySubscriptionFee: "100",
+      subscriptionFee: "200",
       discountPercentage: "0",
-      amountPaid: "",
-      paymentMethod: "",
+      amountPaid: "0",
+      paymentMethod: "cash",
       specialNotes: "",
     },
   });
@@ -84,8 +86,8 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
         if (value) formData.append(key, value);
       });
 
-      // Add subscription fee based on monthly fee
-      formData.append("subscriptionFee", data.monthlySubscriptionFee);
+      // Add subscription fee
+      formData.append("subscriptionFee", data.subscriptionFee);
       
       // Add files if present
       if (idDocument) {
@@ -273,9 +275,23 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
             {/* Subscription & Payment */}
             <div>
               <h4 className="text-lg font-medium text-gray-900 mb-4">
-                Subscription & Payment
+                Subscription & Payment Details
               </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <FormField
+                  control={form.control}
+                  name="subscriptionDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Subscription Date *</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <FormField
                   control={form.control}
                   name="totalSessionsAllowed"
@@ -294,19 +310,21 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
                     </FormItem>
                   )}
                 />
+              </div>
 
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                 <FormField
                   control={form.control}
-                  name="monthlySubscriptionFee"
+                  name="subscriptionFee"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Monthly Fee ($) *</FormLabel>
+                      <FormLabel>Total Subscription Fee ($) *</FormLabel>
                       <FormControl>
                         <Input 
                           type="number" 
                           step="0.01" 
                           min="0"
-                          placeholder="100.00" 
+                          placeholder="200.00" 
                           {...field} 
                         />
                       </FormControl>
@@ -314,7 +332,6 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
                     </FormItem>
                   )}
                 />
-
 
                 <FormField
                   control={form.control}
@@ -336,11 +353,15 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
                     </FormItem>
                   )}
                 />
+              </div>
 
-                <FormField
-                  control={form.control}
-                  name="amountPaid"
-                  render={({ field }) => (
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <h5 className="text-md font-medium text-gray-900 mb-3">Initial Payment (Optional)</h5>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField
+                    control={form.control}
+                    name="amountPaid"
+                    render={({ field }) => (
                     <FormItem>
                       <FormLabel>Amount Paid</FormLabel>
                       <FormControl>
@@ -380,28 +401,33 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
                     </FormItem>
                   )}
                 />
+                </div>
+                <div className="col-span-2 text-sm text-gray-600">
+                  <p>You can add more payments later if needed until the full subscription fee is paid.</p>
+                </div>
               </div>
+            </div>
 
-              {/* Special Notes */}
-              <div className="col-span-full">
-                <FormField
-                  control={form.control}
-                  name="specialNotes"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Special Notes</FormLabel>
-                      <FormControl>
-                        <textarea 
-                          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                          placeholder="Any special instructions, medical conditions, or notes about this player..."
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+            {/* Special Notes */}
+            <div>
+              <h4 className="text-lg font-medium text-gray-900 mb-4">Additional Information</h4>
+              <FormField
+                control={form.control}
+                name="specialNotes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Special Notes</FormLabel>
+                    <FormControl>
+                      <textarea 
+                        className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        placeholder="Any special instructions, medical conditions, or notes about this player..."
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
 
             {/* Action Buttons */}

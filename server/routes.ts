@@ -118,12 +118,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     { name: 'medicalForm', maxCount: 1 }
   ]), async (req, res) => {
     try {
-      // Calculate renewal date (subscription date + 1 month)
-      const subscriptionDate = new Date(req.body.subscriptionDate || Date.now());
+      // Parse subscription date and calculate renewal date (subscription date + 1 month)
+      const subscriptionDate = new Date(req.body.subscriptionDate);
       const renewalDate = new Date(subscriptionDate);
       renewalDate.setMonth(renewalDate.getMonth() + 1);
-
-
 
       // Validate player data
       const playerData = insertPlayerSchema.parse({
@@ -135,8 +133,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         subscriptionDate: subscriptionDate,
         renewalDate: renewalDate,
         totalSessionsAllowed: parseInt(req.body.totalSessionsAllowed) || 8,
-        monthlySubscriptionFee: req.body.monthlySubscriptionFee || "100",
+        monthlySubscriptionFee: req.body.subscriptionFee || "200",
         discountPercentage: req.body.discountPercentage || "0",
+        specialNotes: req.body.specialNotes || null,
       });
 
       const player = await storage.createPlayer(playerData);
@@ -168,13 +167,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Create initial payment record if provided
-      if (req.body.subscriptionFee) {
+      // Create initial payment record if amount paid is provided and > 0
+      const subscriptionFee = req.body.subscriptionFee;
+      const amountPaid = parseFloat(req.body.amountPaid || '0');
+      
+      if (subscriptionFee && amountPaid > 0) {
         const paymentData = {
           playerId: player.id,
-          subscriptionFee: req.body.subscriptionFee,
-          amountPaid: req.body.amountPaid || '0',
-          remainingBalance: (parseFloat(req.body.subscriptionFee) - parseFloat(req.body.amountPaid || '0')).toString(),
+          subscriptionFee: subscriptionFee,
+          amountPaid: amountPaid.toString(),
+          remainingBalance: (parseFloat(subscriptionFee) - amountPaid).toString(),
           paymentMethod: req.body.paymentMethod || 'cash',
           description: 'Initial subscription payment',
         };
