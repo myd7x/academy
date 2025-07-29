@@ -188,7 +188,6 @@ export class DatabaseStorage implements IStorage {
         sessionStatus: sessions.sessionStatus,
         instructorName: sessions.instructorName,
         notes: sessions.notes,
-        sessionCost: sessions.sessionCost,
         createdAt: sessions.createdAt,
         playerName: players.fullName,
         activity: players.activity,

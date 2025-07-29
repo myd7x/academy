@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { User, Eye, Edit, Printer } from "lucide-react";
+import { User, Eye, Edit, Printer, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS } from "@/lib/constants";
 import { format } from "date-fns";
 import ViewPlayerModal from "@/components/modals/view-player-modal";
 import AddPaymentModal from "@/components/modals/add-payment-modal";
+import InstallmentPaymentModal from "@/components/payments/installment-payment-modal";
 
 interface PlayersTableProps {
   searchTerm: string;
@@ -14,8 +15,10 @@ interface PlayersTableProps {
 
 export default function PlayersTable({ searchTerm, activityFilter }: PlayersTableProps) {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const [selectedPlayerName, setSelectedPlayerName] = useState<string | null>(null);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showInstallmentModal, setShowInstallmentModal] = useState(false);
 
   const { data: players, isLoading } = useQuery({
     queryKey: ["/api/players"],
@@ -131,6 +134,18 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
                     <Edit className="h-4 w-4 mr-1" />
                     Payment
                   </Button>
+                  <Button 
+                    variant="link" 
+                    className="text-orange-600 hover:text-orange-700 p-0"
+                    onClick={() => {
+                      setSelectedPlayerId(player.id);
+                      setSelectedPlayerName(player.fullName);
+                      setShowInstallmentModal(true);
+                    }}
+                  >
+                    <Calendar className="h-4 w-4 mr-1" />
+                    Installments
+                  </Button>
                   <Button variant="link" className="text-purple-600 hover:text-purple-700 p-0">
                     <Printer className="h-4 w-4 mr-1" />
                     Print
@@ -153,6 +168,13 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
         open={showPaymentModal}
         onOpenChange={setShowPaymentModal}
         selectedPlayerId={selectedPlayerId || undefined}
+      />
+      
+      <InstallmentPaymentModal
+        open={showInstallmentModal}
+        onOpenChange={setShowInstallmentModal}
+        playerId={selectedPlayerId || undefined}
+        playerName={selectedPlayerName || undefined}
       />
     </div>
   );
