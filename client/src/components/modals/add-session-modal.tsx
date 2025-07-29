@@ -2,6 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import PlayerSearchInput from "@/components/ui/player-search-input";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +35,6 @@ const addSessionSchema = z.object({
   scheduledStartTime: z.string().min(1, "Start time is required"),
   scheduledEndTime: z.string().min(1, "End time is required"),
   instructorName: z.string().optional(),
-  sessionCost: z.string().optional(),
   notes: z.string().optional(),
 });
 
@@ -58,7 +58,6 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
       scheduledStartTime: "",
       scheduledEndTime: "",
       instructorName: "",
-      sessionCost: "",
       notes: "",
     },
   });
@@ -75,7 +74,6 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
         sessionDate: sessionDateTime.toISOString(),
         scheduledStartTime: sessionDateTime.toISOString(),
         scheduledEndTime: endDateTime.toISOString(),
-        sessionCost: data.sessionCost || "0",
       });
     },
     onSuccess: () => {
@@ -111,27 +109,19 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {/* Player Selection */}
+            {/* Player Search */}
             <FormField
               control={form.control}
               name="playerId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Select Player *</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Choose a player" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {players.map((player) => (
-                        <SelectItem key={player.id} value={player.id}>
-                          {player.fullName} - {player.activity}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <FormLabel>Search Player *</FormLabel>
+                  <PlayerSearchInput
+                    players={players || []}
+                    onPlayerSelect={field.onChange}
+                    selectedPlayerId={field.value}
+                    placeholder="Search players by name, activity, or phone..."
+                  />
                   <FormMessage />
                 </FormItem>
               )}
@@ -183,40 +173,19 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
             </div>
 
             {/* Session Details */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FormField
-                control={form.control}
-                name="instructorName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Instructor Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter instructor name" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="sessionCost"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Session Cost ($)</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number" 
-                        step="0.01"
-                        placeholder="0.00"
-                        {...field} 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={form.control}
+              name="instructorName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Instructor Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter instructor name" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             {/* Notes */}
             <FormField

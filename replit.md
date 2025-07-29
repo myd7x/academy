@@ -6,6 +6,18 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
+### July 29, 2025 - Session Cost Removal & Player Search Implementation
+- ✓ Removed session cost functionality completely from database schema and frontend
+- ✓ Applied schema changes to remove sessionCost column from sessions table
+- ✓ Replaced dropdown player selections with searchable player input in payment forms
+- ✓ Replaced dropdown player selections with searchable player input in session forms
+- ✓ Created reusable PlayerSearchInput component with search, filter, and selection capabilities
+- ✓ Fixed player view modal error when accessing activity properties
+- ✓ Fixed session attendance tracking with correct API request format
+- ✓ Updated payment API to support player-specific payment queries
+- ✓ Enhanced user experience with intuitive search-based player selection
+- ✓ Resolved all LSP errors and improved type safety across components
+
 ### July 28, 2025 - Database Connection Fixed & Per Session Rate Removed
 - ✓ Resolved DATABASE_URL environment variable issue
 - ✓ Created new PostgreSQL database instance

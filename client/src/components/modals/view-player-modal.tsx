@@ -41,8 +41,8 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
   }
 
   const playerData = player as any;
-  const activity = ACTIVITIES[playerData.activity as keyof typeof ACTIVITIES];
-  const age = new Date().getFullYear() - new Date(playerData.dateOfBirth).getFullYear();
+  const activity = playerData?.activity ? ACTIVITIES[playerData.activity as keyof typeof ACTIVITIES] : null;
+  const age = playerData?.dateOfBirth ? new Date().getFullYear() - new Date(playerData.dateOfBirth).getFullYear() : 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -102,7 +102,7 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
                 <Activity className="h-5 w-5 text-gray-400" />
                 <div>
                   <Badge className="bg-blue-100 text-blue-800">
-                    {activity.emoji} {activity.label}
+                    {activity ? `${activity.emoji} ${activity.label}` : playerData?.activity || 'Unknown'}
                   </Badge>
                   <p className="text-sm text-gray-500 mt-1">Activity</p>
                 </div>

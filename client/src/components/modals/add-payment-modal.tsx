@@ -30,6 +30,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { PAYMENT_METHODS } from "@/lib/constants";
 import { format } from "date-fns";
+import PlayerSearchInput from "@/components/ui/player-search-input";
 
 const addPaymentSchema = z.object({
   playerId: z.string().min(1, "Player selection is required"),
@@ -149,27 +150,22 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {/* Player Selection */}
+            {/* Player Search */}
             <FormField
               control={form.control}
               name="playerId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Select Player *</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Choose a player" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {(players as any)?.map((player: any) => (
-                        <SelectItem key={player.id} value={player.id}>
-                          {player.fullName} - {player.activity}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <FormLabel>Search Player *</FormLabel>
+                  <PlayerSearchInput
+                    players={players as any || []}
+                    onPlayerSelect={(playerId) => {
+                      field.onChange(playerId);
+                      // Trigger payment data refetch when player changes
+                      queryClient.invalidateQueries({ queryKey: ["/api/payments", "player", playerId] });
+                    }}
+                    selectedPlayerId={field.value}
+                  />
                   <FormMessage />
                 </FormItem>
               )}

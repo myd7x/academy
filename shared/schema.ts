@@ -134,7 +134,6 @@ export const sessions = pgTable("sessions", {
   sessionStatus: sessionStatusEnum("session_status").notNull().default('scheduled'),
   instructorName: text("instructor_name"),
   notes: text("notes"),
-  sessionCost: decimal("session_cost", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

@@ -68,10 +68,7 @@ export default function SessionManagement() {
       status: string;
       notes?: string;
     }) => {
-      return apiRequest(`/api/sessions/${sessionId}/attendance`, {
-        method: "POST",
-        body: JSON.stringify({ playerId, status, notes }),
-      });
+      return apiRequest(`/api/sessions/${sessionId}/attendance`, "POST", { playerId, status, notes });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sessions"] });
@@ -273,11 +270,6 @@ export default function SessionManagement() {
                                 <div className="flex items-center">
                                   <Users className="w-4 h-4 mr-1" />
                                   {session.instructorName}
-                                </div>
-                              )}
-                              {session.sessionCost && (
-                                <div className="flex items-center font-medium text-green-600">
-                                  ${session.sessionCost}
                                 </div>
                               )}
                             </div>
