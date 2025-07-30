@@ -178,8 +178,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Create initial payment record if amount paid is provided and > 0
-      const subscriptionFee = req.body.subscriptionFee;
-      const amountPaid = parseFloat(req.body.amountPaid || '0');
+      const subscriptionFee = Array.isArray(req.body.subscriptionFee) ? req.body.subscriptionFee[0] : (req.body.subscriptionFee || "200");
+      const amountPaidInput = Array.isArray(req.body.amountPaid) ? req.body.amountPaid[0] : (req.body.amountPaid || '0');
+      const amountPaid = parseFloat(amountPaidInput);
       
       if (subscriptionFee && amountPaid > 0) {
         const paymentData = {
@@ -187,7 +188,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           subscriptionFee: subscriptionFee,
           amountPaid: amountPaid.toString(),
           remainingBalance: (parseFloat(subscriptionFee) - amountPaid).toString(),
-          paymentMethod: req.body.paymentMethod || 'cash',
+          paymentMethod: Array.isArray(req.body.paymentMethod) ? req.body.paymentMethod[0] : (req.body.paymentMethod || 'cash'),
           description: 'Initial subscription payment',
         };
 
