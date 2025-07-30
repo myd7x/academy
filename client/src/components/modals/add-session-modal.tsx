@@ -71,10 +71,12 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
       const endDateTime = new Date(`${data.sessionDate}T${data.scheduledEndTime}`);
 
       return apiRequest("POST", "/api/sessions", {
-        ...data,
-        sessionDate: sessionDateTime.toISOString(),
-        scheduledStartTime: sessionDateTime.toISOString(),
-        scheduledEndTime: endDateTime.toISOString(),
+        playerId: data.playerId,
+        sessionDate: sessionDateTime,
+        scheduledStartTime: sessionDateTime,
+        scheduledEndTime: endDateTime,
+        instructorName: data.instructorName || null,
+        notes: data.notes || null,
       });
     },
     onSuccess: () => {

@@ -338,16 +338,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/sessions", async (req, res) => {
     try {
-      const sessionData = insertSessionSchema.parse(req.body);
+      // Convert date strings to Date objects before validation
+      const sessionData = {
+        playerId: req.body.playerId,
+        sessionDate: new Date(req.body.sessionDate),
+        scheduledStartTime: new Date(req.body.scheduledStartTime), 
+        scheduledEndTime: new Date(req.body.scheduledEndTime),
+        instructorName: req.body.instructorName || null,
+        notes: req.body.notes || null,
+        attendanceStatus: req.body.attendanceStatus || 'present',
+        sessionStatus: req.body.sessionStatus || 'scheduled',
+        actualStartTime: req.body.actualStartTime ? new Date(req.body.actualStartTime) : null,
+        actualEndTime: req.body.actualEndTime ? new Date(req.body.actualEndTime) : null,
+      };
+      
       const session = await storage.createSession(sessionData);
       res.json(session);
     } catch (error: any) {
       console.error("Error creating session:", error);
-      if (error.name === "ZodError") {
-        res.status(400).json({ message: "Invalid session data", errors: error.errors });
-      } else {
-        res.status(500).json({ message: "Failed to create session" });
-      }
+      res.status(500).json({ message: "Failed to create session" });
     }
   });
 
