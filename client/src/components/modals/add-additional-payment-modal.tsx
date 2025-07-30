@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -149,16 +150,10 @@ export default function AddAdditionalPaymentModal({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Add Additional Payment</DialogTitle>
-          {playerName && (
-            <div className="text-sm text-gray-600">
-              Player: <span className="font-medium">{playerName}</span>
-              {remainingBalance > 0 && (
-                <div className="text-sm text-red-600 mt-1">
-                  Remaining Balance: ${remainingBalance.toFixed(2)}
-                </div>
-              )}
-            </div>
-          )}
+          <DialogDescription>
+            {playerName ? `Make an additional payment for ${playerName}` : "Make an additional payment for the selected player"}
+            {remainingBalance > 0 && ` (Remaining Balance: $${remainingBalance.toFixed(2)})`}
+          </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>

@@ -265,20 +265,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const paymentData = insertPaymentSchema.parse(req.body);
       const payment = await storage.createPayment(paymentData);
-      
-      // If installments are provided, create them
-      if (req.body.installments && Array.isArray(req.body.installments)) {
-        for (const installment of req.body.installments) {
-          await storage.createPaymentInstallment({
-            paymentId: payment.id,
-            installmentNumber: installment.installmentNumber,
-            amount: installment.amount,
-            dueDate: new Date(installment.dueDate),
-            status: installment.status || 'pending'
-          });
-        }
-      }
-      
       res.status(201).json(payment);
     } catch (error) {
       console.error("Error creating payment:", error);
@@ -403,35 +389,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Installment routes
-  app.get("/api/payments/:paymentId/installments", async (req, res) => {
-    try {
-      const installments = await storage.getPaymentInstallments(req.params.paymentId);
-      res.json(installments);
-    } catch (error) {
-      console.error("Error fetching installments:", error);
-      res.status(500).json({ message: "Failed to fetch installments" });
-    }
-  });
 
-  app.put("/api/installments/:id", async (req, res) => {
-    try {
-      const { status, paidDate } = req.body;
-      const installment = await storage.updatePaymentInstallment(req.params.id, {
-        status,
-        paidDate: paidDate ? new Date(paidDate) : undefined
-      });
-      
-      if (!installment) {
-        return res.status(404).json({ message: "Installment not found" });
-      }
-      
-      res.json(installment);
-    } catch (error) {
-      console.error("Error updating installment:", error);
-      res.status(500).json({ message: "Failed to update installment" });
-    }
-  });
 
 
 

@@ -1,14 +1,11 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Receipt, Eye, Calendar } from "lucide-react";
+import { Receipt, Eye } from "lucide-react";
 import { PAYMENT_METHODS, PAYMENT_STATUS_COLORS } from "@/lib/constants";
 import { format } from "date-fns";
-import InstallmentTracker from "./installment-tracker";
 
 export default function PaymentRecords() {
-  const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   
   const { data: payments, isLoading } = useQuery({
     queryKey: ["/api/payments"],
@@ -95,16 +92,6 @@ export default function PaymentRecords() {
                           <Eye className="h-4 w-4 mr-1" />
                           Details
                         </Button>
-                        {payment.description && payment.description.includes('Installment') && (
-                          <Button 
-                            variant="link" 
-                            className="text-orange-600 hover:text-orange-700 p-0"
-                            onClick={() => setSelectedPaymentId(payment.id)}
-                          >
-                            <Calendar className="h-4 w-4 mr-1" />
-                            Installments
-                          </Button>
-                        )}
                       </td>
                     </tr>
                   );
@@ -114,21 +101,6 @@ export default function PaymentRecords() {
           </div>
         </CardContent>
       </Card>
-      
-      {/* Installment Tracker */}
-      {selectedPaymentId && (
-        <Card className="mt-6">
-          <InstallmentTracker paymentId={selectedPaymentId} />
-          <div className="p-4 border-t">
-            <Button 
-              variant="outline" 
-              onClick={() => setSelectedPaymentId(null)}
-            >
-              Close Installment View
-            </Button>
-          </div>
-        </Card>
-      )}
     </div>
   );
 }

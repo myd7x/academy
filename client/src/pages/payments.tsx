@@ -1,14 +1,12 @@
 import { useState } from "react";
-import { Plus, Calendar } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PaymentOverview from "@/components/payments/payment-overview";
 import PaymentRecords from "@/components/payments/payment-records";
 import AddPaymentModal from "@/components/modals/add-payment-modal";
-import InstallmentPaymentModal from "@/components/payments/installment-payment-modal";
 
 export default function Payments() {
   const [showAddPayment, setShowAddPayment] = useState(false);
-  const [showInstallmentPayment, setShowInstallmentPayment] = useState(false);
 
   return (
     <>
@@ -23,14 +21,6 @@ export default function Payments() {
             >
               <Plus className="mr-2 h-4 w-4" />
               Add Payment
-            </Button>
-            <Button 
-              onClick={() => setShowInstallmentPayment(true)}
-              variant="outline"
-              className="border-academy-blue text-academy-blue hover:bg-academy-blue hover:text-white"
-            >
-              <Calendar className="mr-2 h-4 w-4" />
-              Installment Plan
             </Button>
           </div>
         </div>
@@ -47,11 +37,6 @@ export default function Payments() {
       <AddPaymentModal
         open={showAddPayment}
         onOpenChange={setShowAddPayment}
-      />
-      
-      <InstallmentPaymentModal
-        open={showInstallmentPayment}
-        onOpenChange={setShowInstallmentPayment}
       />
     </>
   );

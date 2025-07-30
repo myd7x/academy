@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS } from "@/lib/constants";
 import { format } from "date-fns";
-import { User, Calendar, Phone, Mail, Activity, DollarSign } from "lucide-react";
+import { User, Calendar, Phone, Mail, Activity, DollarSign, Printer } from "lucide-react";
 
 interface ViewPlayerModalProps {
   open: boolean;
@@ -44,17 +45,129 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
   const activity = playerData?.activity ? ACTIVITIES[playerData.activity as keyof typeof ACTIVITIES] : null;
   const age = playerData?.dateOfBirth ? new Date().getFullYear() - new Date(playerData.dateOfBirth).getFullYear() : 0;
 
+  const handlePrint = () => {
+    const printContent = document.getElementById('player-details-content');
+    if (printContent) {
+      const printWindow = window.open('', '_blank');
+      if (printWindow) {
+        printWindow.document.write(`
+          <html>
+            <head>
+              <title>Player Details - ${playerData.fullName}</title>
+              <style>
+                body { 
+                  font-family: Arial, sans-serif; 
+                  line-height: 1.6; 
+                  color: #333; 
+                  max-width: 800px; 
+                  margin: 0 auto; 
+                  padding: 20px; 
+                }
+                .header { 
+                  text-align: center; 
+                  border-bottom: 2px solid #2563EB; 
+                  padding-bottom: 20px; 
+                  margin-bottom: 30px; 
+                }
+                .academy-logo { 
+                  color: #2563EB; 
+                  font-size: 24px; 
+                  font-weight: bold; 
+                }
+                .academy-subtitle { 
+                  color: #DC2626; 
+                  font-size: 14px; 
+                  margin-top: 5px; 
+                }
+                .section { 
+                  margin-bottom: 25px; 
+                  border: 1px solid #E5E7EB; 
+                  padding: 15px; 
+                  border-radius: 8px; 
+                }
+                .section-title { 
+                  font-size: 18px; 
+                  font-weight: bold; 
+                  color: #1F2937; 
+                  border-bottom: 1px solid #E5E7EB; 
+                  padding-bottom: 8px; 
+                  margin-bottom: 15px; 
+                }
+                .info-item { 
+                  margin-bottom: 8px; 
+                }
+                .label { 
+                  font-weight: bold; 
+                  color: #374151; 
+                }
+                .value { 
+                  color: #6B7280; 
+                }
+                .badge { 
+                  background: #F3F4F6; 
+                  padding: 4px 8px; 
+                  border-radius: 4px; 
+                  font-size: 12px; 
+                  display: inline-block; 
+                }
+                .payment-summary { 
+                  background: #F9FAFB; 
+                  padding: 15px; 
+                  border-radius: 6px; 
+                  margin-top: 10px; 
+                }
+                @media print {
+                  body { margin: 0; }
+                  .no-print { display: none; }
+                }
+              </style>
+            </head>
+            <body>
+              ${printContent.outerHTML}
+            </body>
+          </html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
+        printWindow.close();
+      }
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold text-gray-900 flex items-center">
-            <User className="mr-2 h-6 w-6" />
-            Player Details - {playerData.fullName}
+          <DialogTitle className="text-xl font-semibold text-gray-900 flex items-center justify-between">
+            <div className="flex items-center">
+              <User className="mr-2 h-6 w-6" />
+              Player Details - {playerData.fullName}
+            </div>
+            <Button
+              onClick={handlePrint}
+              variant="outline"
+              size="sm"
+              className="no-print"
+            >
+              <Printer className="h-4 w-4 mr-2" />
+              Print
+            </Button>
           </DialogTitle>
+          <DialogDescription>
+            Complete profile and payment information for the selected player.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div id="player-details-content">
+          {/* Print Header */}
+          <div className="header hidden print:block text-center border-b-2 border-blue-600 pb-5 mb-8">
+            <div className="academy-logo text-blue-600 text-2xl font-bold">E1 Sport</div>
+            <div className="academy-subtitle text-red-600 text-sm mt-1">Champions Academy</div>
+            <div className="text-lg font-semibold mt-3">Player Profile Report</div>
+            <div className="text-sm text-gray-600 mt-1">Generated on {format(new Date(), 'MMMM dd, yyyy')}</div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Personal Information */}
           <div className="space-y-4">
             <h3 className="text-lg font-medium text-gray-900 border-b pb-2">Personal Information</h3>
@@ -251,8 +364,10 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
           </div>
         )}
 
+        </div> {/* End of print content */}
+
         {/* Action Buttons */}
-        <div className="flex justify-end space-x-4 pt-6 border-t border-gray-200">
+        <div className="flex justify-end space-x-4 pt-6 border-t border-gray-200 no-print">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>

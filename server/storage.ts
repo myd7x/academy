@@ -2,7 +2,6 @@ import {
   players, 
   playerDocuments, 
   payments, 
-  paymentInstallments, 
   sessions,
   type Player, 
   type InsertPlayer,
@@ -10,8 +9,6 @@ import {
   type InsertPlayerDocument,
   type Payment,
   type InsertPayment,
-  type PaymentInstallment,
-  type InsertPaymentInstallment,
   type Session,
   type InsertSession
 } from "@shared/schema";
@@ -40,10 +37,7 @@ export interface IStorage {
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: string, payment: Partial<InsertPayment>): Promise<Payment | undefined>;
   
-  // Payment Installments
-  getPaymentInstallments(paymentId: string): Promise<PaymentInstallment[]>;
-  createPaymentInstallment(installment: InsertPaymentInstallment): Promise<PaymentInstallment>;
-  updatePaymentInstallment(id: string, installment: Partial<InsertPaymentInstallment>): Promise<PaymentInstallment | undefined>;
+
   
   // Sessions
   getPlayerSessions(playerId: string): Promise<Session[]>;
@@ -168,23 +162,7 @@ export class DatabaseStorage implements IStorage {
     return payment || undefined;
   }
 
-  async getPaymentInstallments(paymentId: string): Promise<PaymentInstallment[]> {
-    return await db.select().from(paymentInstallments).where(eq(paymentInstallments.paymentId, paymentId)).orderBy(asc(paymentInstallments.installmentNumber));
-  }
 
-  async createPaymentInstallment(installment: InsertPaymentInstallment): Promise<PaymentInstallment> {
-    const [inst] = await db.insert(paymentInstallments).values(installment).returning();
-    return inst;
-  }
-
-  async updatePaymentInstallment(id: string, installmentUpdate: Partial<InsertPaymentInstallment>): Promise<PaymentInstallment | undefined> {
-    const [installment] = await db
-      .update(paymentInstallments)
-      .set(installmentUpdate)
-      .where(eq(paymentInstallments.id, id))
-      .returning();
-    return installment || undefined;
-  }
 
   async getPlayerSessions(playerId: string): Promise<Session[]> {
     return await db.select().from(sessions).where(eq(sessions.playerId, playerId)).orderBy(desc(sessions.sessionDate));

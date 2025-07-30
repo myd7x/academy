@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -146,6 +147,9 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
           <DialogTitle className="text-xl font-semibold text-gray-900">
             Add Payment
           </DialogTitle>
+          <DialogDescription>
+            Record a new payment for a player's subscription or activity fees.
+          </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>

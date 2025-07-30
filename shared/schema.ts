@@ -113,18 +113,6 @@ export const payments = pgTable("payments", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-// Payment installments table
-export const paymentInstallments = pgTable("payment_installments", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  paymentId: varchar("payment_id").notNull().references(() => payments.id, { onDelete: 'cascade' }),
-  installmentNumber: integer("installment_number").notNull(),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  dueDate: timestamp("due_date").notNull(),
-  paidDate: timestamp("paid_date"),
-  status: paymentStatusEnum("status").notNull().default('pending'),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
-
 // Sessions table
 export const sessions = pgTable("sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -155,18 +143,10 @@ export const playerDocumentsRelations = relations(playerDocuments, ({ one }) => 
   }),
 }));
 
-export const paymentsRelations = relations(payments, ({ one, many }) => ({
+export const paymentsRelations = relations(payments, ({ one }) => ({
   player: one(players, {
     fields: [payments.playerId],
     references: [players.id],
-  }),
-  installments: many(paymentInstallments),
-}));
-
-export const paymentInstallmentsRelations = relations(paymentInstallments, ({ one }) => ({
-  payment: one(payments, {
-    fields: [paymentInstallments.paymentId],
-    references: [payments.id],
   }),
 }));
 
@@ -197,11 +177,6 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({
   receiptNumber: true,
 });
 
-export const insertPaymentInstallmentSchema = createInsertSchema(paymentInstallments).omit({
-  id: true,
-  createdAt: true,
-});
-
 export const insertSessionSchema = createInsertSchema(sessions).omit({
   id: true,
   createdAt: true,
@@ -216,9 +191,6 @@ export type InsertPlayerDocument = z.infer<typeof insertPlayerDocumentSchema>;
 
 export type Payment = typeof payments.$inferSelect;
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
-
-export type PaymentInstallment = typeof paymentInstallments.$inferSelect;
-export type InsertPaymentInstallment = z.infer<typeof insertPaymentInstallmentSchema>;
 
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;

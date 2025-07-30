@@ -6,6 +6,7 @@ import PlayerSearchInput from "@/components/ui/player-search-input";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -69,7 +70,7 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
       const sessionDateTime = new Date(`${data.sessionDate}T${data.scheduledStartTime}`);
       const endDateTime = new Date(`${data.sessionDate}T${data.scheduledEndTime}`);
 
-      return apiRequest("/api/sessions", "POST", {
+      return apiRequest("POST", "/api/sessions", {
         ...data,
         sessionDate: sessionDateTime.toISOString(),
         scheduledStartTime: sessionDateTime.toISOString(),
@@ -105,6 +106,9 @@ export default function AddSessionModal({ open, onOpenChange, players }: AddSess
           <DialogTitle className="text-xl font-semibold text-gray-900">
             Schedule New Session
           </DialogTitle>
+          <DialogDescription>
+            Create a new session for a player with scheduled date and time.
+          </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>

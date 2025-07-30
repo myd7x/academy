@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -154,6 +155,9 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Player - {player.fullName}</DialogTitle>
+          <DialogDescription>
+            Update player information, subscription status, and other details.
+          </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>

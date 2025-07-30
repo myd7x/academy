@@ -151,7 +151,14 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
                     Add Payment
                   </Button>
 
-                  <Button variant="link" className="text-purple-600 hover:text-purple-700 p-0">
+                  <Button 
+                    variant="link" 
+                    className="text-purple-600 hover:text-purple-700 p-0"
+                    onClick={() => {
+                      setSelectedPlayerId(player.id);
+                      setShowViewModal(true);
+                    }}
+                  >
                     <Printer className="h-4 w-4 mr-1" />
                     Print
                   </Button>
