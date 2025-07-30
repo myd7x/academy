@@ -101,7 +101,7 @@ export default function MarkPlayerAttendanceModal({
 
         {/* Player Info */}
         <div className="bg-gray-50 p-4 rounded-lg mb-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-3 sm:space-y-0">
             <div className="flex items-center space-x-3">
               <div className="text-2xl">{activity?.emoji}</div>
               <div>
@@ -109,7 +109,7 @@ export default function MarkPlayerAttendanceModal({
                 <p className="text-sm text-gray-600">{activity?.label}</p>
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <p className="text-sm text-gray-600">Sessions Remaining</p>
               <div className="flex items-center space-x-2">
                 <Users className="w-4 h-4 text-academy-blue" />
@@ -129,7 +129,7 @@ export default function MarkPlayerAttendanceModal({
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             {/* Date and Time */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="sessionDate"
@@ -192,7 +192,7 @@ export default function MarkPlayerAttendanceModal({
             />
 
             {/* Actual Times (Optional) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="actualStartTime"
@@ -270,17 +270,18 @@ export default function MarkPlayerAttendanceModal({
               </div>
             )}
 
-            <div className="flex justify-end space-x-3 pt-4">
+            <div className="flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-3 pt-4">
               <Button 
                 type="button" 
                 variant="outline" 
                 onClick={() => onOpenChange(false)}
+                className="w-full sm:w-auto"
               >
                 Cancel
               </Button>
               <Button 
                 type="submit" 
-                className="bg-academy-blue hover:bg-academy-blue-light text-white"
+                className="bg-academy-blue hover:bg-academy-blue-light text-white w-full sm:w-auto"
               >
                 Mark Attendance
               </Button>

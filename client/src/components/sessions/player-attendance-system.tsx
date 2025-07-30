@@ -85,18 +85,18 @@ export default function PlayerAttendanceSystem() {
 
       const sessionData = {
         playerId: data.playerId,
-        sessionDate: sessionDateTime,
-        scheduledStartTime: sessionDateTime,
-        scheduledEndTime: scheduledEndTime,
-        actualStartTime: actualStartTime,
-        actualEndTime: actualEndTime,
+        sessionDate: sessionDateTime.toISOString(),
+        scheduledStartTime: sessionDateTime.toISOString(),
+        scheduledEndTime: scheduledEndTime.toISOString(),
+        actualStartTime: actualStartTime.toISOString(),
+        actualEndTime: actualEndTime ? actualEndTime.toISOString() : null,
         attendanceStatus: data.attendanceStatus,
         sessionStatus: data.attendanceStatus === 'present' ? 'attended' : 'missed',
         instructorName: data.instructorName || null,
         notes: data.notes || null,
       };
 
-      return apiRequest('/api/sessions', 'POST', sessionData);
+      return apiRequest('POST', '/api/sessions', sessionData);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sessions"] });
@@ -148,55 +148,55 @@ export default function PlayerAttendanceSystem() {
   return (
     <div className="space-y-6">
       {/* Today's Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Today's Sessions</p>
-                <p className="text-2xl font-bold text-gray-900">{todayStats.totalSessions}</p>
+          <CardContent className="p-3 md:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+              <div className="mb-2 sm:mb-0">
+                <p className="text-xs sm:text-sm font-medium text-gray-600">Today's Sessions</p>
+                <p className="text-xl md:text-2xl font-bold text-gray-900">{todayStats.totalSessions}</p>
               </div>
-              <Calendar className="h-8 w-8 text-academy-blue" />
+              <Calendar className="h-6 w-6 sm:h-8 sm:w-8 text-academy-blue" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Present Today</p>
-                <p className="text-2xl font-bold text-green-600">{todayStats.present}</p>
+          <CardContent className="p-3 md:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+              <div className="mb-2 sm:mb-0">
+                <p className="text-xs sm:text-sm font-medium text-gray-600">Present Today</p>
+                <p className="text-xl md:text-2xl font-bold text-green-600">{todayStats.present}</p>
               </div>
-              <CheckCircle className="h-8 w-8 text-green-600" />
+              <CheckCircle className="h-6 w-6 sm:h-8 sm:w-8 text-green-600" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Absent Today</p>
-                <p className="text-2xl font-bold text-red-600">{todayStats.absent}</p>
+          <CardContent className="p-3 md:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+              <div className="mb-2 sm:mb-0">
+                <p className="text-xs sm:text-sm font-medium text-gray-600">Absent Today</p>
+                <p className="text-xl md:text-2xl font-bold text-red-600">{todayStats.absent}</p>
               </div>
-              <XCircle className="h-8 w-8 text-red-600" />
+              <XCircle className="h-6 w-6 sm:h-8 sm:w-8 text-red-600" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Attendance Rate</p>
-                <p className="text-2xl font-bold text-academy-blue">
+          <CardContent className="p-3 md:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+              <div className="mb-2 sm:mb-0">
+                <p className="text-xs sm:text-sm font-medium text-gray-600">Rate</p>
+                <p className="text-xl md:text-2xl font-bold text-academy-blue">
                   {todayStats.totalSessions > 0 
                     ? Math.round((todayStats.present / todayStats.totalSessions) * 100)
                     : 0}%
                 </p>
               </div>
-              <Users className="h-8 w-8 text-academy-blue" />
+              <Users className="h-6 w-6 sm:h-8 sm:w-8 text-academy-blue" />
             </div>
           </CardContent>
         </Card>
@@ -214,7 +214,7 @@ export default function PlayerAttendanceSystem() {
         </CardHeader>
         <CardContent>
           {/* Filters */}
-          <div className="flex flex-col sm:flex-row gap-4 mb-6">
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-4 sm:mb-6">
             <div className="flex-1">
               <div className="relative">
                 <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
@@ -222,12 +222,12 @@ export default function PlayerAttendanceSystem() {
                   placeholder="Search players..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
+                  className="pl-10 text-sm"
                 />
               </div>
             </div>
             <Select value={selectedActivity} onValueChange={setSelectedActivity}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full sm:w-48">
                 <SelectValue placeholder="All Activities" />
               </SelectTrigger>
               <SelectContent>
@@ -242,38 +242,38 @@ export default function PlayerAttendanceSystem() {
           </div>
 
           {/* Players Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filteredPlayers.map((player: any) => {
               const activity = ACTIVITIES[player.activity as keyof typeof ACTIVITIES];
               const remainingSessions = player.totalSessionsAllowed - player.sessionsAttended;
               
               return (
                 <Card key={player.id} className="hover:shadow-md transition-shadow">
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center space-x-3">
-                        <div className="text-2xl">{activity?.emoji}</div>
-                        <div>
-                          <h3 className="font-medium text-gray-900">{player.fullName}</h3>
-                          <p className="text-sm text-gray-600">{activity?.label}</p>
+                  <CardContent className="p-3 sm:p-4">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-3 space-y-2 sm:space-y-0">
+                      <div className="flex items-center space-x-2 sm:space-x-3">
+                        <div className="text-xl sm:text-2xl">{activity?.emoji}</div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-medium text-gray-900 text-sm sm:text-base truncate">{player.fullName}</h3>
+                          <p className="text-xs sm:text-sm text-gray-600">{activity?.label}</p>
                         </div>
                       </div>
                       <Badge 
-                        className={SUBSCRIPTION_STATUS_COLORS[player.subscriptionStatus as keyof typeof SUBSCRIPTION_STATUS_COLORS]}
+                        className={`${SUBSCRIPTION_STATUS_COLORS[player.subscriptionStatus as keyof typeof SUBSCRIPTION_STATUS_COLORS]} text-xs flex-shrink-0`}
                       >
                         {player.subscriptionStatus?.replace('_', ' ')}
                       </Badge>
                     </div>
 
-                    <div className="space-y-2 mb-4">
-                      <div className="flex justify-between text-sm">
+                    <div className="space-y-2 mb-3 sm:mb-4">
+                      <div className="flex justify-between text-xs sm:text-sm">
                         <span className="text-gray-600">Sessions:</span>
                         <span className={`font-medium ${remainingSessions <= 3 ? 'text-orange-600' : 'text-gray-900'}`}>
-                          {remainingSessions} / {player.totalSessionsAllowed} remaining
+                          {remainingSessions} / {player.totalSessionsAllowed}
                         </span>
                       </div>
                       {remainingSessions <= 3 && (
-                        <Badge variant="outline" className="w-full justify-center text-orange-600 border-orange-200">
+                        <Badge variant="outline" className="w-full justify-center text-orange-600 border-orange-200 text-xs">
                           {remainingSessions === 0 ? 'No Sessions Left' : 'Low Sessions'}
                         </Badge>
                       )}
@@ -284,10 +284,10 @@ export default function PlayerAttendanceSystem() {
                         setSelectedPlayer(player);
                         setShowAttendanceModal(true);
                       }}
-                      className="w-full bg-academy-blue hover:bg-academy-blue-light text-white"
+                      className="w-full bg-academy-blue hover:bg-academy-blue-light text-white text-xs sm:text-sm"
                       size="sm"
                     >
-                      <UserCheck className="w-4 h-4 mr-2" />
+                      <UserCheck className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
                       Mark Attendance
                     </Button>
                   </CardContent>
