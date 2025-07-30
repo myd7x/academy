@@ -1,7 +1,7 @@
 import React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
   Dialog,
@@ -44,24 +44,48 @@ interface AddAdditionalPaymentModalProps {
   onOpenChange: (open: boolean) => void;
   playerId?: string;
   playerName?: string;
-  remainingBalance?: number;
 }
 
 export default function AddAdditionalPaymentModal({ 
   open, 
   onOpenChange, 
   playerId,
-  playerName,
-  remainingBalance = 0
+  playerName
 }: AddAdditionalPaymentModalProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Fetch player payments to calculate remaining balance
+  const { data: playerPayments } = useQuery({
+    queryKey: ["/api/payments"],
+    queryFn: () => fetch(`/api/payments?playerId=${playerId}`).then(res => res.json()),
+    enabled: !!playerId && open,
+  });
+
+  const { data: player } = useQuery({
+    queryKey: ["/api/players", playerId],
+    queryFn: () => fetch(`/api/players/${playerId}`).then(res => res.json()),
+    enabled: !!playerId && open,
+  });
+
+  const calculateRemainingBalance = () => {
+    if (!player || !playerPayments) return 0;
+    
+    const subscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+    const totalPaid = playerPayments.reduce((sum: number, payment: any) => {
+      return sum + parseFloat(payment.amountPaid || "0");
+    }, 0);
+    
+    return Math.max(0, subscriptionFee - totalPaid);
+  };
+
+  const remainingBalance = calculateRemainingBalance();
 
   const form = useForm<AddPaymentForm>({
     resolver: zodResolver(addPaymentSchema),
     defaultValues: {
       playerId: playerId || "",
-      amountPaid: remainingBalance > 0 ? remainingBalance.toString() : "",
+      amountPaid: "",
       paymentMethod: "cash",
       description: "Additional subscription payment",
     },
@@ -72,12 +96,12 @@ export default function AddAdditionalPaymentModal({
     if (open && playerId) {
       form.reset({
         playerId: playerId,
-        amountPaid: remainingBalance > 0 ? remainingBalance.toString() : "",
+        amountPaid: "",
         paymentMethod: "cash",
-        description: "Additional subscription payment",
+        description: `Additional payment for ${playerName || 'player'}`,
       });
     }
-  }, [open, playerId, remainingBalance, form]);
+  }, [open, playerId, playerName, form]);
 
   const addPaymentMutation = useMutation({
     mutationFn: async (data: AddPaymentForm) => {

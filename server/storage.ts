@@ -21,6 +21,7 @@ import { eq, desc, asc, sql, and, gte, lte, count } from "drizzle-orm";
 export interface IStorage {
   // Players
   getPlayer(id: string): Promise<Player | undefined>;
+  getPlayerById(id: string): Promise<Player | undefined>;
   getPlayers(): Promise<Player[]>;
   getPlayersByActivity(activity: string): Promise<Player[]>;
   createPlayer(player: InsertPlayer): Promise<Player>;
@@ -73,6 +74,11 @@ export interface IStorage {
 
 export class DatabaseStorage implements IStorage {
   async getPlayer(id: string): Promise<Player | undefined> {
+    const [player] = await db.select().from(players).where(eq(players.id, id));
+    return player || undefined;
+  }
+
+  async getPlayerById(id: string): Promise<Player | undefined> {
     const [player] = await db.select().from(players).where(eq(players.id, id));
     return player || undefined;
   }

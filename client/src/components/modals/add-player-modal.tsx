@@ -38,6 +38,7 @@ const addPlayerSchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
   activity: z.string().min(1, "Activity selection is required"),
   subscriptionDate: z.string().min(1, "Subscription date is required"),
+  subscriptionEndDate: z.string().optional(),
   totalSessionsAllowed: z.string().min(1, "Sessions allowed is required"),
   subscriptionFee: z.string().min(1, "Total subscription fee is required"),
   discountPercentage: z.string().optional(),
@@ -68,6 +69,7 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
       email: "",
       activity: "",
       subscriptionDate: new Date().toISOString().split('T')[0],
+      subscriptionEndDate: "",
       totalSessionsAllowed: "8",
       subscriptionFee: "200",
       discountPercentage: "0",
@@ -283,7 +285,21 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
                   name="subscriptionDate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Subscription Date *</FormLabel>
+                      <FormLabel>Subscription Start Date *</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="subscriptionEndDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Subscription End Date</FormLabel>
                       <FormControl>
                         <Input type="date" {...field} />
                       </FormControl>

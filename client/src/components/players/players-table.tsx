@@ -204,7 +204,6 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
         onOpenChange={setShowAdditionalPaymentModal}
         playerId={selectedPlayerId || undefined}
         playerName={selectedPlayer?.fullName || undefined}
-        remainingBalance={0}
       />
     </div>
   );

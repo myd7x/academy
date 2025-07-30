@@ -193,7 +193,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/players/:id", async (req, res) => {
     try {
-      const playerData = insertPlayerSchema.partial().parse(req.body);
+      // Calculate renewal date if subscription date is provided
+      let updateData = { ...req.body };
+      if (req.body.subscriptionDate) {
+        const subscriptionDate = new Date(req.body.subscriptionDate);
+        const renewalDate = new Date(subscriptionDate);
+        renewalDate.setMonth(renewalDate.getMonth() + 1);
+        updateData.renewalDate = renewalDate;
+      }
+
+      const playerData = insertPlayerSchema.partial().parse(updateData);
       const player = await storage.updatePlayer(req.params.id, playerData);
       
       if (!player) {
@@ -270,15 +279,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { playerId, amountPaid, paymentMethod, description } = req.body;
 
-      // Get the latest payment for this player to calculate remaining balance
-      const playerPayments = await storage.getPlayerPayments(playerId);
-      if (!playerPayments || playerPayments.length === 0) {
-        return res.status(400).json({ message: "No existing payment record found for this player" });
+      // Get player to access subscription fee
+      const player = await storage.getPlayerById(playerId);
+      if (!player) {
+        return res.status(404).json({ message: "Player not found" });
       }
 
-      // Get the most recent payment to understand the subscription fee
-      const latestPayment = playerPayments[0]; // Assuming payments are sorted by date desc
-      const subscriptionFee = parseFloat(latestPayment.subscriptionFee);
+      // Get all payments for this player to calculate total paid
+      const playerPayments = await storage.getPlayerPayments(playerId);
+      
+      // Use player's monthly subscription fee as the baseline
+      const subscriptionFee = parseFloat(player.monthlySubscriptionFee);
       
       // Calculate total paid so far
       const totalPaidSoFar = playerPayments.reduce((sum: number, payment: any) => {
@@ -286,22 +297,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }, 0);
       
       const newAmountPaid = parseFloat(amountPaid);
-      const newRemainingBalance = subscriptionFee - (totalPaidSoFar + newAmountPaid);
+      const newTotalPaid = totalPaidSoFar + newAmountPaid;
+      const newRemainingBalance = Math.max(0, subscriptionFee - newTotalPaid);
 
-      // Validate that the new payment doesn't exceed remaining balance
-      if (newRemainingBalance < 0) {
+      // Validate that the new payment doesn't exceed subscription fee
+      if (newTotalPaid > subscriptionFee) {
         return res.status(400).json({ 
-          message: `Payment amount exceeds remaining balance. Maximum payment allowed: $${(subscriptionFee - totalPaidSoFar).toFixed(2)}` 
+          message: `Payment amount exceeds subscription fee. Maximum payment allowed: $${(subscriptionFee - totalPaidSoFar).toFixed(2)}` 
         });
       }
 
+      // Generate receipt number
+      const receiptNumber = `RCT-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
       const paymentData = {
         playerId: playerId,
-        subscriptionFee: latestPayment.subscriptionFee,
-        amountPaid: amountPaid,
+        subscriptionFee: subscriptionFee.toString(),
+        amountPaid: newAmountPaid.toString(),
         remainingBalance: newRemainingBalance.toString(),
         paymentMethod: paymentMethod,
         description: description || 'Additional subscription payment',
+        receiptNumber: receiptNumber,
       };
 
       const payment = await storage.createPayment(paymentData);
