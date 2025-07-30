@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS } from "@/lib/constants";
 import { format } from "date-fns";
 import ViewPlayerModal from "@/components/modals/view-player-modal";
+import EditPlayerModal from "@/components/modals/edit-player-modal";
 import AddPaymentModal from "@/components/modals/add-payment-modal";
+import AddAdditionalPaymentModal from "@/components/modals/add-additional-payment-modal";
 import InstallmentPaymentModal from "@/components/payments/installment-payment-modal";
 
 interface PlayersTableProps {
@@ -15,9 +17,11 @@ interface PlayersTableProps {
 
 export default function PlayersTable({ searchTerm, activityFilter }: PlayersTableProps) {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
-  const [selectedPlayerName, setSelectedPlayerName] = useState<string | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
   const [showViewModal, setShowViewModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showAdditionalPaymentModal, setShowAdditionalPaymentModal] = useState(false);
   const [showInstallmentModal, setShowInstallmentModal] = useState(false);
 
   const { data: players, isLoading } = useQuery({
@@ -125,21 +129,33 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
                   </Button>
                   <Button 
                     variant="link" 
-                    className="text-green-600 hover:text-green-700 p-0"
+                    className="text-blue-600 hover:text-blue-700 p-0"
                     onClick={() => {
-                      setSelectedPlayerId(player.id);
-                      setShowPaymentModal(true);
+                      setSelectedPlayer(player);
+                      setShowEditModal(true);
                     }}
                   >
                     <Edit className="h-4 w-4 mr-1" />
-                    Payment
+                    Edit
+                  </Button>
+                  <Button 
+                    variant="link" 
+                    className="text-green-600 hover:text-green-700 p-0"
+                    onClick={() => {
+                      setSelectedPlayerId(player.id);
+                      setSelectedPlayer(player);
+                      setShowAdditionalPaymentModal(true);
+                    }}
+                  >
+                    <Edit className="h-4 w-4 mr-1" />
+                    Add Payment
                   </Button>
                   <Button 
                     variant="link" 
                     className="text-orange-600 hover:text-orange-700 p-0"
                     onClick={() => {
                       setSelectedPlayerId(player.id);
-                      setSelectedPlayerName(player.fullName);
+                      setSelectedPlayer(player);
                       setShowInstallmentModal(true);
                     }}
                   >
@@ -174,7 +190,21 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
         open={showInstallmentModal}
         onOpenChange={setShowInstallmentModal}
         playerId={selectedPlayerId || undefined}
-        playerName={selectedPlayerName || undefined}
+        playerName={selectedPlayer?.fullName || undefined}
+      />
+      
+      <EditPlayerModal
+        open={showEditModal}
+        onOpenChange={setShowEditModal}
+        player={selectedPlayer}
+      />
+      
+      <AddAdditionalPaymentModal
+        open={showAdditionalPaymentModal}
+        onOpenChange={setShowAdditionalPaymentModal}
+        playerId={selectedPlayerId || undefined}
+        playerName={selectedPlayer?.fullName || undefined}
+        remainingBalance={0}
       />
     </div>
   );

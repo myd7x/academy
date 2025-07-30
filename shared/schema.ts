@@ -42,6 +42,7 @@ export const paymentStatusEnum = pgEnum('payment_status', [
 
 export const subscriptionStatusEnum = pgEnum('subscription_status', [
   'active',
+  'paused',
   'expired',
   'renewal_due',
   'cancelled'
@@ -70,8 +71,11 @@ export const players = pgTable("players", {
   email: text("email"),
   activity: activityEnum("activity").notNull(),
   subscriptionDate: timestamp("subscription_date").notNull().defaultNow(),
+  subscriptionEndDate: timestamp("subscription_end_date"),
   renewalDate: timestamp("renewal_date").notNull(),
   subscriptionStatus: subscriptionStatusEnum("subscription_status").notNull().default('active'),
+  pausedDate: timestamp("paused_date"),
+  pauseReason: text("pause_reason"),
   totalSessionsAllowed: integer("total_sessions_allowed").notNull().default(8),
   sessionsAttended: integer("sessions_attended").notNull().default(0),
   // Flexible subscription pricing

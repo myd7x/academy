@@ -266,6 +266,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/payments/additional", async (req, res) => {
+    try {
+      const { playerId, amountPaid, paymentMethod, description } = req.body;
+
+      // Get the latest payment for this player to calculate remaining balance
+      const playerPayments = await storage.getPlayerPayments(playerId);
+      if (!playerPayments || playerPayments.length === 0) {
+        return res.status(400).json({ message: "No existing payment record found for this player" });
+      }
+
+      // Get the most recent payment to understand the subscription fee
+      const latestPayment = playerPayments[0]; // Assuming payments are sorted by date desc
+      const subscriptionFee = parseFloat(latestPayment.subscriptionFee);
+      
+      // Calculate total paid so far
+      const totalPaidSoFar = playerPayments.reduce((sum: number, payment: any) => {
+        return sum + parseFloat(payment.amountPaid);
+      }, 0);
+      
+      const newAmountPaid = parseFloat(amountPaid);
+      const newRemainingBalance = subscriptionFee - (totalPaidSoFar + newAmountPaid);
+
+      // Validate that the new payment doesn't exceed remaining balance
+      if (newRemainingBalance < 0) {
+        return res.status(400).json({ 
+          message: `Payment amount exceeds remaining balance. Maximum payment allowed: $${(subscriptionFee - totalPaidSoFar).toFixed(2)}` 
+        });
+      }
+
+      const paymentData = {
+        playerId: playerId,
+        subscriptionFee: latestPayment.subscriptionFee,
+        amountPaid: amountPaid,
+        remainingBalance: newRemainingBalance.toString(),
+        paymentMethod: paymentMethod,
+        description: description || 'Additional subscription payment',
+      };
+
+      const payment = await storage.createPayment(paymentData);
+      res.status(201).json(payment);
+    } catch (error) {
+      console.error("Error creating additional payment:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create payment" });
+    }
+  });
+
   // Session routes
   app.get("/api/sessions", async (req, res) => {
     try {

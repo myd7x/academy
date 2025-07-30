@@ -1,3 +1,4 @@
+import React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -80,13 +81,20 @@ export default function AddAdditionalPaymentModal({
 
   const addPaymentMutation = useMutation({
     mutationFn: async (data: AddPaymentForm) => {
-      return apiRequest("/api/payments/additional", {
+      const response = await fetch("/api/payments/additional", {
         method: "POST",
         body: JSON.stringify(data),
         headers: {
           "Content-Type": "application/json",
         },
       });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to add payment");
+      }
+
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/payments"] });

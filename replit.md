@@ -6,6 +6,18 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
+### July 30, 2025 - Enhanced Subscription Management & Payment System
+- ✓ Added subscription date fields (start date, end date) to player creation and editing
+- ✓ Implemented subscription pause functionality with pause reason tracking
+- ✓ Created comprehensive edit player modal with subscription management
+- ✓ Added additional payment modal for incremental subscription payments
+- ✓ Enhanced subscription status enum to include 'paused' state
+- ✓ Updated database schema with subscription end date and pause tracking fields
+- ✓ Fixed payment logic to support multiple payments until full subscription amount is paid
+- ✓ Added proper payment validation to prevent overpayment
+- ✓ Integrated edit and additional payment functionality into players table
+- ✓ Updated player creation form with subscription date selection and initial payment options
+
 ### July 29, 2025 - Session Cost Removal & Player Search Implementation
 - ✓ Removed session cost functionality completely from database schema and frontend
 - ✓ Applied schema changes to remove sessionCost column from sessions table
