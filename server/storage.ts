@@ -193,6 +193,18 @@ export class DatabaseStorage implements IStorage {
 
   async createSession(session: InsertSession): Promise<Session> {
     const [sess] = await db.insert(sessions).values(session).returning();
+    
+    // Update player's sessions attended count if attendance is marked as present
+    if (sess && session.attendanceStatus === 'present') {
+      await db
+        .update(players)
+        .set({ 
+          sessionsAttended: sql`${players.sessionsAttended} + 1`,
+          updatedAt: new Date()
+        })
+        .where(eq(players.id, sess.playerId));
+    }
+    
     return sess;
   }
 

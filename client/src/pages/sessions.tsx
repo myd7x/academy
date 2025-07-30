@@ -1,5 +1,5 @@
-import SessionManagement from "@/components/sessions/session-management";
+import PlayerAttendanceSystem from "@/components/sessions/player-attendance-system";
 
 export default function Sessions() {
-  return <SessionManagement />;
+  return <PlayerAttendanceSystem />;
 }
