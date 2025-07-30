@@ -204,13 +204,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/players/:id", async (req, res) => {
     try {
-      // Calculate renewal date if subscription date is provided
+      // Convert date strings to Date objects and calculate renewal date if subscription date is provided
       let updateData = { ...req.body };
+      
       if (req.body.subscriptionDate) {
-        const subscriptionDate = new Date(req.body.subscriptionDate);
-        const renewalDate = new Date(subscriptionDate);
+        updateData.subscriptionDate = new Date(req.body.subscriptionDate);
+        const renewalDate = new Date(updateData.subscriptionDate);
         renewalDate.setMonth(renewalDate.getMonth() + 1);
         updateData.renewalDate = renewalDate;
+      }
+      
+      if (req.body.subscriptionEndDate) {
+        updateData.subscriptionEndDate = new Date(req.body.subscriptionEndDate);
+      }
+      
+      if (req.body.pausedDate) {
+        updateData.pausedDate = new Date(req.body.pausedDate);
       }
 
       const playerData = insertPlayerSchema.partial().parse(updateData);
@@ -224,6 +233,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating player:", error);
       res.status(400).json({ message: error instanceof Error ? error.message : "Failed to update player" });
+    }
+  });
+
+  // Player renewal route
+  app.post("/api/players/:id/renew", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { subscriptionFee, amountPaid = 0, paymentMethod = 'cash', description = 'Subscription renewal' } = req.body;
+      
+      // Get current player
+      const currentPlayer = await storage.getPlayer(id);
+      if (!currentPlayer) {
+        return res.status(404).json({ message: "Player not found" });
+      }
+      
+      // Calculate new dates
+      const newSubscriptionDate = new Date();
+      const newRenewalDate = new Date(newSubscriptionDate);
+      newRenewalDate.setMonth(newRenewalDate.getMonth() + 1);
+      
+      // Reset player data for renewal
+      const renewalData = {
+        subscriptionDate: newSubscriptionDate,
+        renewalDate: newRenewalDate,
+        subscriptionStatus: 'active' as any,
+        sessionsAttended: 0,
+        monthlySubscriptionFee: subscriptionFee || currentPlayer.monthlySubscriptionFee,
+        pausedDate: null,
+        pauseReason: null,
+        updatedAt: new Date()
+      };
+      
+      // Update player
+      const updatedPlayer = await storage.updatePlayer(id, renewalData);
+      
+      // Create payment record if amount paid is provided
+      if (amountPaid > 0) {
+        const paymentData = {
+          playerId: id,
+          subscriptionFee: renewalData.monthlySubscriptionFee,
+          amountPaid: amountPaid.toString(),
+          remainingBalance: (parseFloat(renewalData.monthlySubscriptionFee) - parseFloat(amountPaid)).toString(),
+          paymentMethod: paymentMethod,
+          description: description,
+        };
+        
+        await storage.createPayment(paymentData);
+      }
+      
+      res.json(updatedPlayer);
+    } catch (error) {
+      console.error("Error renewing player subscription:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to renew subscription" });
     }
   });
 

@@ -1,8 +1,9 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { format } from "date-fns";
 import {
   Dialog,
   DialogContent,
@@ -27,9 +28,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { ACTIVITIES } from "@/lib/constants";
+import { RefreshCw, Calendar, CreditCard } from "lucide-react";
 
 const editPlayerSchema = z.object({
   fullName: z.string().min(1, "Full name is required"),
@@ -47,7 +53,15 @@ const editPlayerSchema = z.object({
   specialNotes: z.string().optional(),
 });
 
+const renewalSchema = z.object({
+  subscriptionFee: z.string().min(1, "Subscription fee is required"),
+  amountPaid: z.string().optional(),
+  paymentMethod: z.string(),
+  description: z.string().optional(),
+});
+
 type EditPlayerForm = z.infer<typeof editPlayerSchema>;
+type RenewalForm = z.infer<typeof renewalSchema>;
 
 interface EditPlayerModalProps {
   open: boolean;
@@ -58,6 +72,7 @@ interface EditPlayerModalProps {
 export default function EditPlayerModal({ open, onOpenChange, player }: EditPlayerModalProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("edit");
 
   const form = useForm<EditPlayerForm>({
     resolver: zodResolver(editPlayerSchema),
@@ -75,6 +90,16 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
       subscriptionStatus: "active",
       pauseReason: "",
       specialNotes: "",
+    },
+  });
+
+  const renewalForm = useForm<RenewalForm>({
+    resolver: zodResolver(renewalSchema),
+    defaultValues: {
+      subscriptionFee: player?.monthlySubscriptionFee || "100",
+      amountPaid: "0",
+      paymentMethod: "cash",
+      description: "Subscription renewal",
     },
   });
 
@@ -96,33 +121,25 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
         pauseReason: player.pauseReason || "",
         specialNotes: player.specialNotes || "",
       });
+      
+      renewalForm.reset({
+        subscriptionFee: player.monthlySubscriptionFee || "100",
+        amountPaid: "0",
+        paymentMethod: "cash",
+        description: "Subscription renewal",
+      });
     }
-  }, [player, open, form]);
+  }, [player, open, form, renewalForm]);
 
   const updatePlayerMutation = useMutation({
     mutationFn: async (data: EditPlayerForm) => {
       const updateData = {
         ...data,
         totalSessionsAllowed: parseInt(data.totalSessionsAllowed),
-        subscriptionDate: new Date(data.subscriptionDate),
-        subscriptionEndDate: data.subscriptionEndDate ? new Date(data.subscriptionEndDate) : null,
         pausedDate: data.subscriptionStatus === 'paused' ? new Date() : null,
       };
 
-      const response = await fetch(`/api/players/${player.id}`, {
-        method: "PUT",
-        body: JSON.stringify(updateData),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || "Failed to update player");
-      }
-
-      return response.json();
+      return apiRequest("PUT", `/api/players/${player.id}`, updateData);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
@@ -142,13 +159,48 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
     },
   });
 
+  const renewSubscriptionMutation = useMutation({
+    mutationFn: async (data: RenewalForm) => {
+      return apiRequest("POST", `/api/players/${player.id}/renew`, {
+        subscriptionFee: data.subscriptionFee,
+        amountPaid: parseFloat(data.amountPaid || "0"),
+        paymentMethod: data.paymentMethod,
+        description: data.description || "Subscription renewal",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      toast({
+        title: "Success",
+        description: "Subscription renewed successfully",
+      });
+      onOpenChange(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: EditPlayerForm) => {
     updatePlayerMutation.mutate(data);
+  };
+
+  const onRenewalSubmit = (data: RenewalForm) => {
+    renewSubscriptionMutation.mutate(data);
   };
 
   const watchedSubscriptionStatus = form.watch("subscriptionStatus");
 
   if (!player) return null;
+
+  const remainingSessions = player.totalSessionsAllowed - player.sessionsAttended;
+  const activity = ACTIVITIES[player.activity as keyof typeof ACTIVITIES];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -160,7 +212,50 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
           </DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="edit">Edit Information</TabsTrigger>
+            <TabsTrigger value="renew">Renew Subscription</TabsTrigger>
+          </TabsList>
+
+          {/* Player Information Overview */}
+          <Card className="mt-4">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <div className="text-2xl">{activity?.emoji}</div>
+                  <div>
+                    <h3 className="font-medium text-gray-900">{player.fullName}</h3>
+                    <p className="text-sm text-gray-600">{activity?.label}</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-gray-600">Sessions Remaining</p>
+                  <p className="text-lg font-bold text-academy-blue">
+                    {remainingSessions} / {player.totalSessionsAllowed}
+                  </p>
+                  <Badge className={
+                    player.subscriptionStatus === 'active' 
+                      ? 'bg-green-100 text-green-800'
+                      : player.subscriptionStatus === 'paused'
+                      ? 'bg-yellow-100 text-yellow-800'
+                      : 'bg-red-100 text-red-800'
+                  }>
+                    {player.subscriptionStatus?.replace('_', ' ')}
+                  </Badge>
+                </div>
+              </div>
+              {player.renewalDate && (
+                <div className="mt-2 flex items-center text-sm text-gray-600">
+                  <Calendar className="w-4 h-4 mr-1" />
+                  Next renewal: {format(new Date(player.renewalDate), 'MMM dd, yyyy')}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <TabsContent value="edit" className="space-y-6 mt-6">
+            <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
             {/* Personal Information */}
             <div>
@@ -452,6 +547,156 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
             </div>
           </form>
         </Form>
+      </TabsContent>
+
+      <TabsContent value="renew" className="space-y-6 mt-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center space-x-2">
+              <RefreshCw className="w-5 h-5 text-academy-blue" />
+              <span>Renew Subscription</span>
+            </CardTitle>
+            <CardDescription>
+              Start a new subscription period and reset session counts. This will create a new subscription cycle from today.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...renewalForm}>
+              <form onSubmit={renewalForm.handleSubmit(onRenewalSubmit)} className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField
+                    control={renewalForm.control}
+                    name="subscriptionFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>New Subscription Fee ($) *</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            step="0.01" 
+                            min="0"
+                            placeholder="100.00" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={renewalForm.control}
+                    name="amountPaid"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Amount Paid Today ($)</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            step="0.01" 
+                            min="0"
+                            placeholder="0.00" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField
+                    control={renewalForm.control}
+                    name="paymentMethod"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Payment Method *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select payment method" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="cash">Cash</SelectItem>
+                            <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                            <SelectItem value="credit_card">Credit Card</SelectItem>
+                            <SelectItem value="stc_pay">STC Pay</SelectItem>
+                            <SelectItem value="apple_pay">Apple Pay</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={renewalForm.control}
+                    name="description"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Description</FormLabel>
+                        <FormControl>
+                          <Input 
+                            placeholder="Subscription renewal" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="bg-blue-50 p-4 rounded-lg">
+                  <h4 className="font-medium text-blue-900 mb-2 flex items-center">
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                    Renewal Summary
+                  </h4>
+                  <div className="space-y-2 text-sm text-blue-800">
+                    <div className="flex justify-between">
+                      <span>Current sessions attended:</span>
+                      <span>{player.sessionsAttended}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Current sessions remaining:</span>
+                      <span>{remainingSessions}</span>
+                    </div>
+                    <Separator className="my-2" />
+                    <div className="flex justify-between font-medium">
+                      <span>After renewal sessions:</span>
+                      <span>{player.totalSessionsAllowed} (Reset to full)</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>New subscription start:</span>
+                      <span>Today ({format(new Date(), 'MMM dd, yyyy')})</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end space-x-3 pt-6">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => onOpenChange(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    className="bg-green-600 hover:bg-green-700 text-white"
+                    disabled={renewSubscriptionMutation.isPending}
+                  >
+                    {renewSubscriptionMutation.isPending ? "Renewing..." : "Renew Subscription"}
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
       </DialogContent>
     </Dialog>
   );
