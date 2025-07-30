@@ -257,6 +257,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const renewalData = {
         subscriptionDate: newSubscriptionDate,
         renewalDate: newRenewalDate,
+        subscriptionEndDate: new Date(newRenewalDate.getTime() + (30 * 24 * 60 * 60 * 1000)), // 30 days from renewal
         subscriptionStatus: 'active' as any,
         sessionsAttended: 0,
         totalSessionsAllowed: totalSessionsAllowed || currentPlayer.totalSessionsAllowed,
@@ -458,6 +459,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching player payments:", error);
       res.status(500).json({ message: "Failed to fetch player payments" });
+    }
+  });
+
+  // Dashboard API routes
+  app.get("/api/dashboard/renewal-notifications", async (req, res) => {
+    try {
+      const notifications = await storage.getRenewalNotifications();
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching renewal notifications:", error);
+      res.status(500).json({ message: "Failed to fetch renewal notifications" });
+    }
+  });
+
+  app.get("/api/dashboard/upcoming-renewals", async (req, res) => {
+    try {
+      const renewals = await storage.getUpcomingRenewals();
+      res.json(renewals);
+    } catch (error) {
+      console.error("Error fetching upcoming renewals:", error);
+      res.status(500).json({ message: "Failed to fetch upcoming renewals" });
+    }
+  });
+
+  app.get("/api/dashboard/recent-activities", async (req, res) => {
+    try {
+      const activities = await storage.getRecentActivities();
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching recent activities:", error);
+      res.status(500).json({ message: "Failed to fetch recent activities" });
+    }
+  });
+
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
     }
   });
 

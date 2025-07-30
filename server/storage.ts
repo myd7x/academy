@@ -352,44 +352,68 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRenewalNotifications() {
-    // Get players who need renewal within 3 days or have 7 or fewer sessions left
-    const threeDaysFromNow = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-    
-    const playersNeedingRenewal = await db
+    // Get all active players to filter them properly
+    const allActivePlayers = await db
       .select()
       .from(players)
-      .where(
-        and(
-          eq(players.subscriptionStatus, 'active'),
-          sql`(${players.renewalDate} <= ${threeDaysFromNow} OR (${players.totalSessionsAllowed} - ${players.sessionsAttended}) <= 7)`
-        )
-      )
+      .where(eq(players.subscriptionStatus, 'active'))
       .orderBy(asc(players.renewalDate));
 
-    return playersNeedingRenewal.map(player => {
-      const now = new Date();
+    const now = new Date();
+    const notifications: any[] = [];
+
+    for (const player of allActivePlayers) {
       const renewalDate = new Date(player.renewalDate);
       const daysUntilRenewal = Math.ceil((renewalDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
       const sessionsLeft = Math.max(0, player.totalSessionsAllowed - player.sessionsAttended);
       
-      let reason: 'sessions_low' | 'renewal_due';
-      if (daysUntilRenewal <= 3) {
+      // Only show notifications for players who actually need renewal or have low sessions
+      let shouldNotify = false;
+      let reason: 'sessions_low' | 'renewal_due' = 'sessions_low';
+
+      // Check if renewal is due (within 3 days or past due) AND they still have sessions to use
+      if (daysUntilRenewal <= 3 && sessionsLeft > 0) {
+        shouldNotify = true;
         reason = 'renewal_due';
-      } else {
+      }
+      // Check if sessions are critically low (3 or fewer) but renewal isn't due yet
+      else if (sessionsLeft <= 3 && daysUntilRenewal > 3) {
+        shouldNotify = true;
         reason = 'sessions_low';
       }
+      // Show expired subscriptions only if they have sessions remaining
+      else if (daysUntilRenewal <= 0 && sessionsLeft > 0) {
+        shouldNotify = true;
+        reason = 'renewal_due';
+      }
 
-      return {
-        playerId: player.id,
-        playerName: player.fullName,
-        activity: player.activity,
-        renewalDate: player.renewalDate,
-        daysUntilRenewal,
-        sessionsLeft,
-        subscriptionStatus: player.subscriptionStatus,
-        reason
-      };
+      if (shouldNotify) {
+        notifications.push({
+          playerId: player.id,
+          playerName: player.fullName,
+          activity: player.activity,
+          renewalDate: player.renewalDate,
+          daysUntilRenewal,
+          sessionsLeft,
+          subscriptionStatus: player.subscriptionStatus,
+          reason
+        });
+      }
+    }
+
+    // Sort by urgency: renewal_due first, then by days/sessions
+    notifications.sort((a, b) => {
+      if (a.reason === 'renewal_due' && b.reason !== 'renewal_due') return -1;
+      if (b.reason === 'renewal_due' && a.reason !== 'renewal_due') return 1;
+      
+      if (a.reason === 'renewal_due') {
+        return a.daysUntilRenewal - b.daysUntilRenewal;
+      } else {
+        return a.sessionsLeft - b.sessionsLeft;
+      }
     });
+
+    return notifications;
   }
 }
 
