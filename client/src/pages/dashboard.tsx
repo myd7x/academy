@@ -1,14 +1,24 @@
 import { Plus, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import StatsCards from "@/components/dashboard/stats-cards";
 import ActivityOverview from "@/components/dashboard/activity-overview";
 import RecentActivities from "@/components/dashboard/recent-activities";
 import UpcomingRenewals from "@/components/dashboard/upcoming-renewals";
+import RenewalNotifications from "@/components/dashboard/renewal-notifications";
 import AddPlayerModal from "@/components/modals/add-player-modal";
 
 export default function Dashboard() {
   const [showAddPlayer, setShowAddPlayer] = useState(false);
+  
+  // Fetch renewal notifications for the bell count  
+  const { data: notifications } = useQuery({
+    queryKey: ["/api/dashboard/renewal-notifications"],
+  });
+  
+  const notificationCount = (notifications as any[])?.length || 0;
 
   return (
     <>
@@ -26,9 +36,14 @@ export default function Dashboard() {
             </Button>
             <div className="relative">
               <Bell className="h-6 w-6 text-gray-400" />
-              <span className="absolute -top-2 -right-2 bg-academy-red text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                3
-              </span>
+              {notificationCount > 0 && (
+                <Badge 
+                  variant="destructive" 
+                  className="absolute -top-2 -right-2 text-xs min-w-[20px] h-5 flex items-center justify-center p-1"
+                >
+                  {notificationCount > 99 ? '99+' : notificationCount}
+                </Badge>
+              )}
             </div>
           </div>
         </div>
@@ -43,6 +58,9 @@ export default function Dashboard() {
             <ActivityOverview />
             <RecentActivities />
           </div>
+          
+          {/* Renewal Notifications */}
+          {notificationCount > 0 && <RenewalNotifications />}
           
           <UpcomingRenewals />
         </div>

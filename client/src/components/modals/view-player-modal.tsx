@@ -139,6 +139,52 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
                 </div>
               </div>
 
+              {/* Payment Tracking */}
+              <div className="bg-blue-50 p-3 rounded-lg">
+                <p className="text-sm font-medium text-gray-900 mb-2">Payment Status</p>
+                {(() => {
+                  const totalPaid = playerData.payments?.reduce((sum: number, payment: any) => 
+                    sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
+                  const totalDue = parseFloat(playerData.monthlySubscriptionFee || "0");
+                  const remainingBalance = Math.max(0, totalDue - totalPaid);
+                  
+                  return (
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Total Due:</span>
+                        <span className="font-medium">${totalDue.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Amount Paid:</span>
+                        <span className="font-medium text-green-600">${totalPaid.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm border-t pt-2">
+                        <span className="text-gray-600">Remaining Balance:</span>
+                        <span className={`font-medium ${remainingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                          ${remainingBalance.toFixed(2)}
+                        </span>
+                      </div>
+                      {/* Payment Progress Bar */}
+                      <div className="mt-2">
+                        <div className="w-full bg-gray-200 rounded-full h-2">
+                          <div
+                            className={`h-2 rounded-full transition-all duration-300 ${
+                              totalPaid >= totalDue ? 'bg-green-500' : 'bg-blue-500'
+                            }`}
+                            style={{ 
+                              width: `${Math.min(100, totalDue > 0 ? (totalPaid / totalDue) * 100 : 0)}%` 
+                            }}
+                          ></div>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1 text-center">
+                          {totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0}% paid
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
               <div>
                 <p className="text-sm font-medium text-gray-900">Sessions</p>
                 <p className="text-sm text-gray-600">

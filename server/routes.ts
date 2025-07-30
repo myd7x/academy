@@ -70,6 +70,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/dashboard/renewal-notifications", async (req, res) => {
+    try {
+      const notifications = await storage.getRenewalNotifications();
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching renewal notifications:", error);
+      res.status(500).json({ message: "Failed to fetch renewal notifications" });
+    }
+  });
+
   // Player routes
   app.get("/api/players", async (req, res) => {
     try {
@@ -133,8 +143,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         subscriptionDate: subscriptionDate,
         renewalDate: renewalDate,
         totalSessionsAllowed: parseInt(req.body.totalSessionsAllowed) || 8,
-        monthlySubscriptionFee: req.body.subscriptionFee || "200",
-        discountPercentage: req.body.discountPercentage || "0",
+        monthlySubscriptionFee: Array.isArray(req.body.subscriptionFee) ? req.body.subscriptionFee[0] : (req.body.subscriptionFee || "200"),
+        discountPercentage: Array.isArray(req.body.discountPercentage) ? req.body.discountPercentage[0] : (req.body.discountPercentage || "0"),
         specialNotes: req.body.specialNotes || null,
       });
 

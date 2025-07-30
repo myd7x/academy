@@ -70,6 +70,16 @@ export interface IStorage {
     playerId?: string;
     playerName?: string;
   }>>;
+  getRenewalNotifications(): Promise<Array<{
+    playerId: string;
+    playerName: string;
+    activity: string;
+    renewalDate: Date;
+    daysUntilRenewal: number;
+    sessionsLeft: number;
+    subscriptionStatus: string;
+    reason: 'sessions_low' | 'renewal_due';
+  }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -349,6 +359,47 @@ export class DatabaseStorage implements IStorage {
     return activities
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
       .slice(0, 10);
+  }
+
+  async getRenewalNotifications() {
+    // Get players who need renewal within 3 days or have 7 or fewer sessions left
+    const threeDaysFromNow = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    
+    const playersNeedingRenewal = await db
+      .select()
+      .from(players)
+      .where(
+        and(
+          eq(players.subscriptionStatus, 'active'),
+          sql`(${players.renewalDate} <= ${threeDaysFromNow} OR (${players.totalSessionsAllowed} - ${players.sessionsAttended}) <= 7)`
+        )
+      )
+      .orderBy(asc(players.renewalDate));
+
+    return playersNeedingRenewal.map(player => {
+      const now = new Date();
+      const renewalDate = new Date(player.renewalDate);
+      const daysUntilRenewal = Math.ceil((renewalDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      const sessionsLeft = Math.max(0, player.totalSessionsAllowed - player.sessionsAttended);
+      
+      let reason: 'sessions_low' | 'renewal_due';
+      if (daysUntilRenewal <= 3) {
+        reason = 'renewal_due';
+      } else {
+        reason = 'sessions_low';
+      }
+
+      return {
+        playerId: player.id,
+        playerName: player.fullName,
+        activity: player.activity,
+        renewalDate: player.renewalDate,
+        daysUntilRenewal,
+        sessionsLeft,
+        subscriptionStatus: player.subscriptionStatus,
+        reason
+      };
+    });
   }
 }
 
