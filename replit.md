@@ -26,6 +26,9 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 - ✓ Enhanced renewal form to allow editing of subscription fee and total sessions allowed
 - ✓ Removed Activities and Reports from navigation sidebar for cleaner interface
 - ✓ Added dynamic session count display in renewal summary
+- ✓ Changed notification buttons from "Contact Player" to "Renew Subscription" that navigate to renewal functionality
+- ✓ Made notification bell icon clickable to scroll to renewal notifications section
+- ✓ Enhanced notification system to open edit player modal with renewal tab by default
 
 ### July 30, 2025 - Installment Payment System Removal & Session Fixes
 - ✓ Completely removed installment payment functionality from frontend and backend

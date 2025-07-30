@@ -34,17 +34,25 @@ export default function Dashboard() {
               <Plus className="mr-2 h-4 w-4" />
               Add Player
             </Button>
-            <div className="relative">
+            <button 
+              onClick={() => {
+                const element = document.getElementById('renewal-notifications');
+                if (element) {
+                  element.scrollIntoView({ behavior: 'smooth' });
+                }
+              }}
+              className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            >
               <Bell className="h-6 w-6 text-gray-400" />
               {notificationCount > 0 && (
                 <Badge 
                   variant="destructive" 
-                  className="absolute -top-2 -right-2 text-xs min-w-[20px] h-5 flex items-center justify-center p-1"
+                  className="absolute -top-1 -right-1 text-xs min-w-[20px] h-5 flex items-center justify-center p-1"
                 >
                   {notificationCount > 99 ? '99+' : notificationCount}
                 </Badge>
               )}
-            </div>
+            </button>
           </div>
         </div>
       </header>
@@ -60,7 +68,11 @@ export default function Dashboard() {
           </div>
           
           {/* Renewal Notifications */}
-          {notificationCount > 0 && <RenewalNotifications />}
+          {notificationCount > 0 && (
+            <div id="renewal-notifications">
+              <RenewalNotifications />
+            </div>
+          )}
           
           <UpcomingRenewals />
         </div>

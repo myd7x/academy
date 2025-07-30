@@ -68,12 +68,13 @@ interface EditPlayerModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   player: any;
+  defaultTab?: string;
 }
 
-export default function EditPlayerModal({ open, onOpenChange, player }: EditPlayerModalProps) {
+export default function EditPlayerModal({ open, onOpenChange, player, defaultTab = "edit" }: EditPlayerModalProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("edit");
+  const [activeTab, setActiveTab] = useState(defaultTab);
 
   const form = useForm<EditPlayerForm>({
     resolver: zodResolver(editPlayerSchema),

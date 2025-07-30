@@ -5,11 +5,30 @@ import { Button } from "@/components/ui/button";
 import { Bell, Clock, AlertTriangle, Calendar } from "lucide-react";
 import { ACTIVITIES } from "@/lib/constants";
 import { format } from "date-fns";
+import { useState } from "react";
+import EditPlayerModal from "@/components/modals/edit-player-modal";
 
 export default function RenewalNotifications() {
+  const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+
   const { data: notifications, isLoading } = useQuery({
     queryKey: ["/api/dashboard/renewal-notifications"],
   });
+
+  const { data: playersData } = useQuery({
+    queryKey: ["/api/players"],
+  });
+
+  const players = playersData as any[] || [];
+
+  const handleRenewPlayer = (playerId: string) => {
+    const player = players.find(p => p.id === playerId);
+    if (player) {
+      setSelectedPlayer(player);
+      setShowEditModal(true);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -54,16 +73,17 @@ export default function RenewalNotifications() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center justify-between">
-          <div className="flex items-center">
-            <Bell className="mr-2 h-5 w-5" />
-            Renewal Notifications
-          </div>
-          <Badge variant="destructive" className="ml-2">
-            {notificationsList.length}
-          </Badge>
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <div className="flex items-center">
+              <Bell className="mr-2 h-5 w-5" />
+              Renewal Notifications
+            </div>
+            <Badge variant="destructive" className="ml-2">
+              {notificationsList.length}
+            </Badge>
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -129,8 +149,9 @@ export default function RenewalNotifications() {
                       size="sm" 
                       variant={isUrgent ? "destructive" : "default"}
                       className="text-xs"
+                      onClick={() => handleRenewPlayer(notification.playerId)}
                     >
-                      {notification.reason === 'renewal_due' ? 'Renew Now' : 'Contact Player'}
+                      {notification.reason === 'renewal_due' ? 'Renew Now' : 'Renew Subscription'}
                     </Button>
                   </div>
                 </div>
@@ -140,5 +161,15 @@ export default function RenewalNotifications() {
         </div>
       </CardContent>
     </Card>
+
+      {selectedPlayer && (
+        <EditPlayerModal
+          player={selectedPlayer}
+          open={showEditModal}
+          onOpenChange={setShowEditModal}
+          defaultTab="renew"
+        />
+      )}
+    </>
   );
 }
