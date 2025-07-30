@@ -6,7 +6,7 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
-### July 30, 2025 - Player-Based Attendance System Implementation & Subscription Renewal
+### July 30, 2025 - Player-Based Attendance System Implementation & Enhanced Subscription Renewal
 - ✓ Created player-focused attendance system replacing session-first approach
 - ✓ Built MarkPlayerAttendanceModal for direct player attendance marking
 - ✓ Developed PlayerAttendanceSystem component with player-centric interface
@@ -20,9 +20,12 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 - ✓ Enhanced mobile-first layout with adaptive grid systems
 - ✓ Added proper text scaling and button sizing for different screen sizes
 - ✓ Fixed date validation errors in player update API route
-- ✓ Added subscription renewal feature with complete reset functionality
+- ✓ Added comprehensive subscription renewal feature with session and payment editing
 - ✓ Created tabbed edit player modal with renewal and edit sections
 - ✓ Implemented backend renewal endpoint that resets sessions and creates new subscription cycle
+- ✓ Enhanced renewal form to allow editing of subscription fee and total sessions allowed
+- ✓ Removed Activities and Reports from navigation sidebar for cleaner interface
+- ✓ Added dynamic session count display in renewal summary
 
 ### July 30, 2025 - Installment Payment System Removal & Session Fixes
 - ✓ Completely removed installment payment functionality from frontend and backend

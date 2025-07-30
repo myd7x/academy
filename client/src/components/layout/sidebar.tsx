@@ -4,8 +4,6 @@ import {
   Users, 
   CreditCard, 
   CalendarCheck, 
-  Dumbbell, 
-  FileBarChart,
   User
 } from "lucide-react";
 
@@ -14,8 +12,6 @@ const navigation = [
   { name: "Players", href: "/players", icon: Users },
   { name: "Payments", href: "/payments", icon: CreditCard },
   { name: "Sessions", href: "/sessions", icon: CalendarCheck },
-  { name: "Activities", href: "/activities", icon: Dumbbell },
-  { name: "Reports", href: "/reports", icon: FileBarChart },
 ];
 
 export default function Sidebar() {

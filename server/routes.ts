@@ -240,7 +240,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/players/:id/renew", async (req, res) => {
     try {
       const { id } = req.params;
-      const { subscriptionFee, amountPaid = 0, paymentMethod = 'cash', description = 'Subscription renewal' } = req.body;
+      const { subscriptionFee, totalSessionsAllowed, amountPaid = 0, paymentMethod = 'cash', description = 'Subscription renewal' } = req.body;
       
       // Get current player
       const currentPlayer = await storage.getPlayer(id);
@@ -259,6 +259,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         renewalDate: newRenewalDate,
         subscriptionStatus: 'active' as any,
         sessionsAttended: 0,
+        totalSessionsAllowed: totalSessionsAllowed || currentPlayer.totalSessionsAllowed,
         monthlySubscriptionFee: subscriptionFee || currentPlayer.monthlySubscriptionFee,
         pausedDate: null,
         pauseReason: null,

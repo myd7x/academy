@@ -55,6 +55,7 @@ const editPlayerSchema = z.object({
 
 const renewalSchema = z.object({
   subscriptionFee: z.string().min(1, "Subscription fee is required"),
+  totalSessionsAllowed: z.string().min(1, "Sessions allowed is required"),
   amountPaid: z.string().optional(),
   paymentMethod: z.string(),
   description: z.string().optional(),
@@ -96,7 +97,8 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
   const renewalForm = useForm<RenewalForm>({
     resolver: zodResolver(renewalSchema),
     defaultValues: {
-      subscriptionFee: player?.monthlySubscriptionFee || "100",
+      subscriptionFee: "100",
+      totalSessionsAllowed: "8",
       amountPaid: "0",
       paymentMethod: "cash",
       description: "Subscription renewal",
@@ -124,6 +126,7 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
       
       renewalForm.reset({
         subscriptionFee: player.monthlySubscriptionFee || "100",
+        totalSessionsAllowed: player.totalSessionsAllowed?.toString() || "8",
         amountPaid: "0",
         paymentMethod: "cash",
         description: "Subscription renewal",
@@ -163,6 +166,7 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
     mutationFn: async (data: RenewalForm) => {
       return apiRequest("POST", `/api/players/${player.id}/renew`, {
         subscriptionFee: data.subscriptionFee,
+        totalSessionsAllowed: parseInt(data.totalSessionsAllowed),
         amountPaid: parseFloat(data.amountPaid || "0"),
         paymentMethod: data.paymentMethod,
         description: data.description || "Subscription renewal",
@@ -586,6 +590,27 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
 
                   <FormField
                     control={renewalForm.control}
+                    name="totalSessionsAllowed"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Total Sessions Allowed *</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            min="1"
+                            placeholder="8" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField
+                    control={renewalForm.control}
                     name="amountPaid"
                     render={({ field }) => (
                       <FormItem>
@@ -603,9 +628,7 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
                       </FormItem>
                     )}
                   />
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField
                     control={renewalForm.control}
                     name="paymentMethod"
@@ -630,24 +653,24 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
                       </FormItem>
                     )}
                   />
-
-                  <FormField
-                    control={renewalForm.control}
-                    name="description"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Description</FormLabel>
-                        <FormControl>
-                          <Input 
-                            placeholder="Subscription renewal" 
-                            {...field} 
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
                 </div>
+
+                <FormField
+                  control={renewalForm.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="Subscription renewal" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <div className="bg-blue-50 p-4 rounded-lg">
                   <h4 className="font-medium text-blue-900 mb-2 flex items-center">
@@ -666,7 +689,7 @@ export default function EditPlayerModal({ open, onOpenChange, player }: EditPlay
                     <Separator className="my-2" />
                     <div className="flex justify-between font-medium">
                       <span>After renewal sessions:</span>
-                      <span>{player.totalSessionsAllowed} (Reset to full)</span>
+                      <span>{renewalForm.watch('totalSessionsAllowed') || player.totalSessionsAllowed} (Reset to full)</span>
                     </div>
                     <div className="flex justify-between">
                       <span>New subscription start:</span>
