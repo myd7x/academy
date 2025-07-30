@@ -89,9 +89,9 @@ export default function MarkPlayerAttendanceModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="text-xl font-semibold text-gray-900">
+      <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader className="pb-2">
+          <DialogTitle className="text-lg font-semibold text-gray-900">
             Mark Attendance - {player.fullName}
           </DialogTitle>
           <DialogDescription>
@@ -99,26 +99,25 @@ export default function MarkPlayerAttendanceModal({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Player Info */}
-        <div className="bg-gray-50 p-4 rounded-lg mb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-3 sm:space-y-0">
+        {/* Player Info - Compact */}
+        <div className="bg-gray-50 p-3 rounded-lg mb-3">
+          <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="text-2xl">{activity?.emoji}</div>
+              <div className="text-xl">{activity?.emoji}</div>
               <div>
-                <p className="font-medium text-gray-900">{player.fullName}</p>
-                <p className="text-sm text-gray-600">{activity?.label}</p>
+                <p className="font-medium text-gray-900 text-sm">{player.fullName}</p>
+                <p className="text-xs text-gray-600">{activity?.label}</p>
               </div>
             </div>
-            <div className="text-left sm:text-right">
-              <p className="text-sm text-gray-600">Sessions Remaining</p>
-              <div className="flex items-center space-x-2">
-                <Users className="w-4 h-4 text-academy-blue" />
-                <span className="text-lg font-bold text-academy-blue">
+            <div className="text-right">
+              <div className="flex items-center space-x-1">
+                <Users className="w-3 h-3 text-academy-blue" />
+                <span className="text-sm font-bold text-academy-blue">
                   {remainingSessions} / {player.totalSessionsAllowed}
                 </span>
               </div>
               {remainingSessions <= 3 && (
-                <Badge variant="outline" className="mt-1 text-orange-600 border-orange-200">
+                <Badge variant="outline" className="text-xs text-orange-600 border-orange-200">
                   Low Sessions
                 </Badge>
               )}
@@ -127,17 +126,17 @@ export default function MarkPlayerAttendanceModal({
         </div>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* Date and Time */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <FormField
                 control={form.control}
                 name="sessionDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Session Date *</FormLabel>
+                    <FormLabel className="text-sm">Session Date *</FormLabel>
                     <FormControl>
-                      <Input type="date" {...field} />
+                      <Input type="date" {...field} className="text-sm" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -149,9 +148,9 @@ export default function MarkPlayerAttendanceModal({
                 name="sessionTime"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Session Time *</FormLabel>
+                    <FormLabel className="text-sm">Session Time *</FormLabel>
                     <FormControl>
-                      <Input type="time" {...field} />
+                      <Input type="time" {...field} className="text-sm" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -165,10 +164,10 @@ export default function MarkPlayerAttendanceModal({
               name="attendanceStatus"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Attendance Status *</FormLabel>
+                  <FormLabel className="text-sm">Attendance Status *</FormLabel>
                   <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger className="text-sm">
                         <SelectValue placeholder="Select attendance status" />
                       </SelectTrigger>
                     </FormControl>
@@ -191,16 +190,16 @@ export default function MarkPlayerAttendanceModal({
               )}
             />
 
-            {/* Actual Times (Optional) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Actual Times (Optional) - Compact */}
+            <div className="grid grid-cols-2 gap-3">
               <FormField
                 control={form.control}
                 name="actualStartTime"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Actual Start Time</FormLabel>
+                    <FormLabel className="text-sm">Actual Start</FormLabel>
                     <FormControl>
-                      <Input type="time" {...field} />
+                      <Input type="time" {...field} className="text-sm" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -212,9 +211,9 @@ export default function MarkPlayerAttendanceModal({
                 name="actualEndTime"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Actual End Time</FormLabel>
+                    <FormLabel className="text-sm">Actual End</FormLabel>
                     <FormControl>
-                      <Input type="time" {...field} />
+                      <Input type="time" {...field} className="text-sm" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -228,26 +227,26 @@ export default function MarkPlayerAttendanceModal({
               name="instructorName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Instructor Name</FormLabel>
+                  <FormLabel className="text-sm">Instructor Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter instructor name" {...field} />
+                    <Input placeholder="Enter instructor name" {...field} className="text-sm" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            {/* Notes */}
+            {/* Notes - Smaller */}
             <FormField
               control={form.control}
               name="notes"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Notes</FormLabel>
+                  <FormLabel className="text-sm">Notes</FormLabel>
                   <FormControl>
                     <Textarea 
                       placeholder="Any additional notes about the session..."
-                      className="min-h-[100px]"
+                      className="min-h-[60px] text-sm"
                       {...field} 
                     />
                   </FormControl>
@@ -256,32 +255,33 @@ export default function MarkPlayerAttendanceModal({
               )}
             />
 
-            {/* Warning for low sessions */}
+            {/* Warning for low sessions - Compact */}
             {remainingSessions <= 1 && (
-              <div className="bg-orange-50 border border-orange-200 p-4 rounded-lg">
+              <div className="bg-orange-50 border border-orange-200 p-3 rounded-lg">
                 <div className="flex items-center space-x-2">
-                  <Clock className="w-5 h-5 text-orange-600" />
-                  <p className="text-sm font-medium text-orange-800">
+                  <Clock className="w-4 h-4 text-orange-600" />
+                  <p className="text-xs font-medium text-orange-800">
                     {remainingSessions === 0 
-                      ? "This player has no remaining sessions. Consider renewal." 
-                      : "This player has only 1 session remaining. Consider renewal soon."}
+                      ? "No remaining sessions. Consider renewal." 
+                      : "Only 1 session remaining. Consider renewal soon."}
                   </p>
                 </div>
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-3 pt-4">
+            <div className="flex justify-end space-x-3 pt-3">
               <Button 
                 type="button" 
                 variant="outline" 
                 onClick={() => onOpenChange(false)}
-                className="w-full sm:w-auto"
+                size="sm"
               >
                 Cancel
               </Button>
               <Button 
                 type="submit" 
-                className="bg-academy-blue hover:bg-academy-blue-light text-white w-full sm:w-auto"
+                className="bg-academy-blue hover:bg-academy-blue-light text-white"
+                size="sm"
               >
                 Mark Attendance
               </Button>

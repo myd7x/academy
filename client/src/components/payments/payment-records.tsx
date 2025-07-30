@@ -60,7 +60,7 @@ export default function PaymentRecords() {
                   return (
                     <tr key={payment.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-gray-900">Player #{payment.playerId.slice(0, 8)}</div>
+                        <div className="text-sm font-medium text-gray-900">{payment.playerName || 'Unknown Player'}</div>
                         <div className="text-sm text-gray-500">{payment.description || 'Subscription payment'}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">

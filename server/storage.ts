@@ -137,7 +137,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPayments(): Promise<Payment[]> {
-    return await db.select().from(payments).orderBy(desc(payments.createdAt));
+    return await db
+      .select({
+        id: payments.id,
+        playerId: payments.playerId,
+        subscriptionFee: payments.subscriptionFee,
+        amountPaid: payments.amountPaid,
+        remainingBalance: payments.remainingBalance,
+        paymentMethod: payments.paymentMethod,
+        paymentStatus: payments.paymentStatus,
+        paymentDate: payments.paymentDate,
+        receiptNumber: payments.receiptNumber,
+        description: payments.description,
+        createdAt: payments.createdAt,
+        playerName: players.fullName,
+        activity: players.activity,
+      })
+      .from(payments)
+      .leftJoin(players, eq(payments.playerId, players.id))
+      .orderBy(desc(payments.createdAt));
   }
 
   async getPlayerPayments(playerId: string): Promise<Payment[]> {
