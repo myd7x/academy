@@ -183,11 +183,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const amountPaid = parseFloat(amountPaidInput);
       
       if (subscriptionFee && amountPaid > 0) {
+        // Calculate total paid and remaining for this player's current subscription
+        const currentSubscriptionFee = parseFloat(subscriptionFee);
+        const remainingBalance = Math.max(0, currentSubscriptionFee - amountPaid);
+        
         const paymentData = {
           playerId: player.id,
           subscriptionFee: subscriptionFee,
           amountPaid: amountPaid.toString(),
-          remainingBalance: (parseFloat(subscriptionFee) - amountPaid).toString(),
+          remainingBalance: remainingBalance.toString(),
           paymentMethod: Array.isArray(req.body.paymentMethod) ? req.body.paymentMethod[0] : (req.body.paymentMethod || 'cash'),
           description: 'Initial subscription payment',
         };
