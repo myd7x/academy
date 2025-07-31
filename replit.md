@@ -6,13 +6,15 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
-### July 31, 2025 - Enhanced View Modal, Print Functionality & Full Payment Enforcement
+### July 31, 2025 - Enhanced View Modal, Print Functionality & Proper Renewal Payment Logic
 - ✓ Added Player ID display with special formatting in view modal
 - ✓ Enhanced Medical Information section to include special notes, conditions, allergies, and emergency contact
 - ✓ Fixed print functionality with proper HTML cleanup and improved styling
-- ✓ Implemented full payment requirement for subscription renewal (frontend and backend validation)
-- ✓ Added warning message in renewal form showing required full payment amount
-- ✓ Updated renewal form to default to full subscription amount
+- ✓ Implemented proper renewal logic: users must complete current subscription payment before renewal
+- ✓ Added payment status check with warning message for outstanding balances
+- ✓ Renewal button disabled until current subscription is fully paid
+- ✓ Renewal payments now correctly linked to new subscription periods
+- ✓ Enhanced payment compatibility between renewal and payment view sections
 - ✓ Enhanced print styles with better formatting for medical information
 - ✓ Fixed regex compatibility issue in print function
 - ✓ Improved user experience with clear payment requirements and visual indicators
