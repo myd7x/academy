@@ -721,7 +721,7 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                           </FormControl>
                           {outstandingBalance > 0 && (
                             <p className="text-xs text-gray-600">
-                              💡 Outstanding balance: ${outstandingBalance.toFixed(2)} will be paid first
+                              💡 Remaining due: ${outstandingBalance.toFixed(2)} from current subscription will be paid first
                             </p>
                           )}
                           <FormMessage />
@@ -800,7 +800,7 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                             <span className="font-medium text-green-600">${totalPaidByPlayer.toFixed(2)}</span>
                           </div>
                           <div className="flex justify-between text-sm">
-                            <span>Outstanding balance:</span>
+                            <span>Remaining due:</span>
                             <span className={`font-medium ${outstandingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
                               ${outstandingBalance.toFixed(2)}
                             </span>
@@ -822,7 +822,7 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                             <div className="bg-orange-50 border border-orange-200 p-3 rounded">
                               <p className="text-sm font-medium text-orange-800">💡 Payment Info</p>
                               <p className="text-xs text-orange-600 mt-1">
-                                Outstanding balance of ${outstandingBalance.toFixed(2)} will be paid first from today's payment, then remainder goes to new subscription.
+                                Remaining ${outstandingBalance.toFixed(2)} from current subscription will be paid first from today's payment, then remainder goes to new subscription.
                               </p>
                             </div>
                           )}
@@ -888,7 +888,7 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                                 <p className="text-xs font-medium text-gray-700 mb-2">Today's Payment Allocation (${paymentAmount.toFixed(2)}):</p>
                                 {toOutstanding > 0 && (
                                   <div className="flex justify-between text-xs">
-                                    <span>→ Outstanding balance:</span>
+                                    <span>→ Current subscription due:</span>
                                     <span className="font-medium text-orange-600">${toOutstanding.toFixed(2)}</span>
                                   </div>
                                 )}
