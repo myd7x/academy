@@ -212,11 +212,22 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
     const totalPaidByPlayer = player.payments?.reduce((sum: number, payment: any) => 
       sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
     const currentSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
-    const outstandingBalance = Math.max(0, currentSubscriptionFee - totalPaidByPlayer);
+    const remainingDue = Math.max(0, currentSubscriptionFee - totalPaidByPlayer);
     const paymentAmount = parseFloat(data.amountPaid || "0");
     
-    if (outstandingBalance > 0 && paymentAmount > 0) {
-      const toastMessage = `Payment allocated: $${Math.min(paymentAmount, outstandingBalance).toFixed(2)} to outstanding balance, $${Math.max(0, paymentAmount - outstandingBalance).toFixed(2)} to new subscription`;
+    // Validate payment covers remaining balance
+    if (remainingDue > 0 && paymentAmount < remainingDue) {
+      toast({
+        title: "Insufficient Payment",
+        description: `You need to pay at least $${remainingDue.toFixed(2)} to cover the remaining balance from current subscription before renewal.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (remainingDue > 0 && paymentAmount >= remainingDue) {
+      const toNewSubscription = paymentAmount - remainingDue;
+      const toastMessage = `Payment allocated: $${remainingDue.toFixed(2)} to settle remaining balance, $${toNewSubscription.toFixed(2)} to new subscription`;
       toast({
         title: "Processing Renewal Payment",
         description: toastMessage,
@@ -694,9 +705,9 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                                   variant="outline"
                                   size="sm"
                                   onClick={() => field.onChange(outstandingBalance.toString())}
-                                  className="text-xs h-6 px-2"
+                                  className="text-xs h-6 px-2 bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
                                 >
-                                  Pay Balance (${outstandingBalance.toFixed(2)})
+                                  Pay Remaining (${outstandingBalance.toFixed(2)})
                                 </Button>
                               )}
                               <Button
@@ -822,7 +833,7 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                             <div className="bg-orange-50 border border-orange-200 p-3 rounded">
                               <p className="text-sm font-medium text-orange-800">💡 Payment Info</p>
                               <p className="text-xs text-orange-600 mt-1">
-                                Remaining ${outstandingBalance.toFixed(2)} from current subscription will be paid first from today's payment, then remainder goes to new subscription.
+                                You must pay the remaining ${outstandingBalance.toFixed(2)} from current subscription to renew. Any additional payment will go toward the new subscription.
                               </p>
                             </div>
                           )}
@@ -920,13 +931,33 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                   >
                     Cancel
                   </Button>
-                  <Button 
-                    type="submit" 
-                    className="bg-green-600 hover:bg-green-700 text-white"
-                    disabled={renewSubscriptionMutation.isPending}
-                  >
-                    {renewSubscriptionMutation.isPending ? "Renewing..." : "Renew Subscription"}
-                  </Button>
+                  {(() => {
+                    const totalPaidByPlayer = player.payments?.reduce((sum: number, payment: any) => 
+                      sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
+                    const currentSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+                    const remainingDue = Math.max(0, currentSubscriptionFee - totalPaidByPlayer);
+                    const paymentAmount = parseFloat(renewalForm.watch('amountPaid') || "0");
+                    const canRenew = remainingDue === 0 || paymentAmount >= remainingDue;
+                    
+                    return (
+                      <Button 
+                        type="submit" 
+                        className={`${canRenew 
+                          ? 'bg-green-600 hover:bg-green-700' 
+                          : 'bg-gray-400 cursor-not-allowed'
+                        } text-white`}
+                        disabled={renewSubscriptionMutation.isPending || !canRenew}
+                        title={!canRenew ? `You must pay at least $${remainingDue.toFixed(2)} to cover remaining balance` : ''}
+                      >
+                        {renewSubscriptionMutation.isPending 
+                          ? "Processing..." 
+                          : !canRenew && remainingDue > 0
+                            ? `Pay Remaining $${remainingDue.toFixed(2)} First`
+                            : "Renew Subscription"
+                        }
+                      </Button>
+                    );
+                  })()}
                 </div>
               </form>
             </Form>

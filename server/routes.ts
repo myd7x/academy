@@ -288,6 +288,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sum + parseFloat(payment.amountPaid || "0"), 0);
       const currentRemainingBalance = Math.max(0, currentSubscriptionFee - totalPaidForCurrent);
       
+      // Validation: If there's remaining balance and no payment provided, require payment
+      if (currentRemainingBalance > 0 && parseFloat(amountPaid) === 0) {
+        return res.status(400).json({ 
+          message: `Cannot renew subscription. Outstanding balance of $${currentRemainingBalance.toFixed(2)} must be paid first. Minimum payment required: $${currentRemainingBalance.toFixed(2)}`,
+          outstandingBalance: currentRemainingBalance,
+          minimumPayment: currentRemainingBalance
+        });
+      }
+      
+      // Validation: If payment is less than remaining balance, require full remaining amount
+      if (currentRemainingBalance > 0 && parseFloat(amountPaid) < currentRemainingBalance) {
+        return res.status(400).json({ 
+          message: `Payment of $${parseFloat(amountPaid).toFixed(2)} is insufficient. Outstanding balance of $${currentRemainingBalance.toFixed(2)} must be paid in full to renew. Minimum payment required: $${currentRemainingBalance.toFixed(2)}`,
+          outstandingBalance: currentRemainingBalance,
+          minimumPayment: currentRemainingBalance,
+          providedPayment: parseFloat(amountPaid)
+        });
+      }
+      
       // Create payment record if amount paid is provided
       if (amountPaid > 0) {
         // If there's an outstanding balance from current subscription, pay that first
