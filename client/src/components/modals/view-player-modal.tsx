@@ -50,10 +50,17 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
     if (printContent) {
       const printWindow = window.open('', '_blank');
       if (printWindow) {
+        const cleanedHTML = printContent.innerHTML
+          .replace(/class="[^"]*"/g, '') // Remove all class attributes
+          .replace(/style="[^"]*"/g, '') // Remove inline styles
+          .replace(/<button[^>]*>.*?<\/button>/g, '') // Remove all buttons
+          .replace(/no-print/g, ''); // Remove no-print references
+        
         printWindow.document.write(`
           <html>
             <head>
               <title>Player Details - ${playerData.fullName}</title>
+              <meta charset="utf-8">
               <style>
                 body { 
                   font-family: Arial, sans-serif; 
@@ -94,21 +101,61 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
                   margin-bottom: 15px; 
                 }
                 .info-item { 
-                  margin-bottom: 8px; 
+                  margin-bottom: 12px; 
+                  display: flex;
+                  align-items: flex-start;
+                  gap: 12px;
+                }
+                .info-icon {
+                  width: 20px;
+                  height: 20px;
+                  color: #9CA3AF;
+                  flex-shrink: 0;
+                }
+                .info-content {
+                  flex: 1;
                 }
                 .label { 
                   font-weight: bold; 
                   color: #374151; 
+                  margin-bottom: 2px;
                 }
                 .value { 
                   color: #6B7280; 
+                  font-size: 12px;
                 }
                 .badge { 
-                  background: #F3F4F6; 
+                  background: #DBEAFE; 
+                  color: #1E40AF;
                   padding: 4px 8px; 
                   border-radius: 4px; 
                   font-size: 12px; 
                   display: inline-block; 
+                }
+                .medical-info {
+                  background: #FEF2F2;
+                  border: 1px solid #FECACA;
+                  padding: 15px;
+                  border-radius: 8px;
+                  margin-top: 15px;
+                }
+                .medical-title {
+                  color: #991B1B;
+                  font-weight: bold;
+                  margin-bottom: 10px;
+                  font-size: 14px;
+                }
+                .medical-item {
+                  margin-bottom: 8px;
+                }
+                .medical-label {
+                  font-weight: bold;
+                  color: #B91C1C;
+                  font-size: 12px;
+                }
+                .medical-value {
+                  color: #DC2626;
+                  font-size: 12px;
                 }
                 .payment-summary { 
                   background: #F9FAFB; 
@@ -123,7 +170,13 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
               </style>
             </head>
             <body>
-              ${printContent.outerHTML}
+              <div class="header">
+                <div class="academy-logo">E1 Sport</div>
+                <div class="academy-subtitle">Champions Academy</div>
+                <div style="font-size: 18px; font-weight: bold; margin-top: 15px;">Player Profile Report</div>
+                <div style="font-size: 14px; color: #6B7280; margin-top: 5px;">Generated on ${format(new Date(), 'MMMM dd, yyyy')}</div>
+              </div>
+              ${cleanedHTML}
             </body>
           </html>
         `);
@@ -232,10 +285,16 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
               </div>
 
               {/* Medical Information */}
-              {(playerData.medicalConditions || playerData.allergies || playerData.emergencyContact) && (
+              {(playerData.specialNotes || playerData.medicalConditions || playerData.allergies || playerData.emergencyContact) && (
                 <div className="mt-4 p-3 bg-red-50 rounded-lg border border-red-200">
-                  <h4 className="text-sm font-medium text-red-900 mb-2">Medical Information</h4>
+                  <h4 className="text-sm font-medium text-red-900 mb-2">⚕️ Medical Information</h4>
                   <div className="space-y-2">
+                    {playerData.specialNotes && (
+                      <div>
+                        <p className="text-xs text-red-700 font-medium">Special Notes:</p>
+                        <p className="text-xs text-red-800">{playerData.specialNotes}</p>
+                      </div>
+                    )}
                     {playerData.medicalConditions && (
                       <div>
                         <p className="text-xs text-red-700 font-medium">Medical Conditions:</p>

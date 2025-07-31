@@ -255,6 +255,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!currentPlayer) {
         return res.status(404).json({ message: "Player not found" });
       }
+
+      // Validate that full payment is made
+      const subscriptionFeeAmount = parseFloat(subscriptionFee);
+      const amountPaidValue = parseFloat(amountPaid.toString());
+      
+      if (amountPaidValue < subscriptionFeeAmount) {
+        return res.status(400).json({ 
+          message: `Full payment required. Subscription fee is $${subscriptionFeeAmount.toFixed(2)} but only $${amountPaidValue.toFixed(2)} was paid.`
+        });
+      }
       
       // Use provided dates or calculate new dates
       const newSubscriptionDate = subscriptionStartDate ? new Date(subscriptionStartDate) : new Date();

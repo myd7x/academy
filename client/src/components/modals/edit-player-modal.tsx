@@ -137,7 +137,7 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
         totalSessionsAllowed: player.totalSessionsAllowed?.toString() || "8",
         subscriptionStartDate: today,
         subscriptionEndDate: oneMonthLaterStr,
-        amountPaid: "0",
+        amountPaid: player.monthlySubscriptionFee || "100", // Default to full amount
         paymentMethod: "cash",
         description: "Subscription renewal",
       });
@@ -174,12 +174,20 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
 
   const renewSubscriptionMutation = useMutation({
     mutationFn: async (data: RenewalForm) => {
+      const subscriptionFee = parseFloat(data.subscriptionFee);
+      const amountPaid = parseFloat(data.amountPaid || "0");
+      
+      // Validate that the full amount is paid
+      if (amountPaid < subscriptionFee) {
+        throw new Error(`Full payment required. You need to pay $${subscriptionFee.toFixed(2)} but only paid $${amountPaid.toFixed(2)}`);
+      }
+      
       return apiRequest("POST", `/api/players/${player.id}/renew`, {
         subscriptionFee: data.subscriptionFee,
         totalSessionsAllowed: parseInt(data.totalSessionsAllowed),
         subscriptionStartDate: data.subscriptionStartDate,
         subscriptionEndDate: data.subscriptionEndDate,
-        amountPaid: parseFloat(data.amountPaid || "0"),
+        amountPaid: amountPaid,
         paymentMethod: data.paymentMethod,
         description: data.description || "Subscription renewal",
       });
@@ -662,16 +670,19 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                     name="amountPaid"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Amount Paid Today ($)</FormLabel>
+                        <FormLabel>Amount Paid Today ($) *</FormLabel>
                         <FormControl>
                           <Input 
                             type="number" 
                             step="0.01" 
                             min="0"
-                            placeholder="0.00" 
+                            placeholder={`Full amount required: ${renewalForm.watch('subscriptionFee') || '0.00'}`}
                             {...field} 
                           />
                         </FormControl>
+                        <div className="text-sm text-orange-600 mt-1">
+                          ⚠️ Full payment of ${renewalForm.watch('subscriptionFee') || '0.00'} is required to renew subscription
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}
