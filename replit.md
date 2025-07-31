@@ -6,9 +6,21 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
+### July 31, 2025 - Player View Enhancement & Smart Renewal Payment System
+- ✓ Fixed payment records to display player names instead of "Unknown Player"
+- ✓ Added Player ID display to view player modal for easy reference
+- ✓ Added medical information section in player view with conditions, allergies, and emergency contact
+- ✓ Enhanced subscription renewal with custom date selection (start and end dates)
+- ✓ Implemented intelligent renewal payment system that handles outstanding balances
+- ✓ Added payment priority logic - old subscription balance paid first, then new subscription
+- ✓ Created separate payment records for previous balance and new subscription periods
+- ✓ Added visual outstanding balance warnings in renewal summary
+- ✓ Enhanced renewal form with comprehensive payment and subscription tracking
+- ✓ Improved user experience with clear payment allocation and balance information
+
 ### July 30, 2025 - Player-Based Attendance System Implementation & Enhanced Subscription Renewal
 - ✓ Created player-focused attendance system replacing session-first approach
-- ✓ Built MarkPlayerAttendanceModal for direct player attendance marking
+- ✓ Built MarkPlayerAttendanceModal for direct player attendance marking  
 - ✓ Developed PlayerAttendanceSystem component with player-centric interface
 - ✓ Updated backend to automatically increment sessionsAttended when marking present
 - ✓ Added visual session remaining indicators with low-session warnings

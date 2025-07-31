@@ -281,18 +281,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update player
       const updatedPlayer = await storage.updatePlayer(id, renewalData);
       
+      // Calculate current subscription balance first
+      const currentSubscriptionFee = parseFloat(currentPlayer.monthlySubscriptionFee || "0");
+      const currentPayments = await storage.getPlayerPayments(id);
+      const totalPaidForCurrent = currentPayments.reduce((sum: number, payment: any) => 
+        sum + parseFloat(payment.amountPaid || "0"), 0);
+      const currentRemainingBalance = Math.max(0, currentSubscriptionFee - totalPaidForCurrent);
+      
       // Create payment record if amount paid is provided
       if (amountPaid > 0) {
-        const paymentData = {
-          playerId: id,
-          subscriptionFee: renewalData.monthlySubscriptionFee,
-          amountPaid: amountPaid.toString(),
-          remainingBalance: (parseFloat(renewalData.monthlySubscriptionFee) - parseFloat(amountPaid)).toString(),
-          paymentMethod: paymentMethod,
-          description: description,
-        };
-        
-        await storage.createPayment(paymentData);
+        // If there's an outstanding balance from current subscription, pay that first
+        if (currentRemainingBalance > 0) {
+          const amountForCurrentBalance = Math.min(parseFloat(amountPaid), currentRemainingBalance);
+          const amountForNewSubscription = Math.max(0, parseFloat(amountPaid) - currentRemainingBalance);
+          
+          // Create payment for current subscription balance
+          if (amountForCurrentBalance > 0) {
+            const currentBalancePayment = {
+              playerId: id,
+              subscriptionFee: currentPlayer.monthlySubscriptionFee,
+              amountPaid: amountForCurrentBalance.toString(),
+              remainingBalance: Math.max(0, currentRemainingBalance - amountForCurrentBalance).toString(),
+              paymentMethod: paymentMethod,
+              description: "Payment for previous subscription balance",
+            };
+            await storage.createPayment(currentBalancePayment);
+          }
+          
+          // Create payment for new subscription if there's remaining amount
+          if (amountForNewSubscription > 0) {
+            const newSubscriptionPayment = {
+              playerId: id,
+              subscriptionFee: renewalData.monthlySubscriptionFee,
+              amountPaid: amountForNewSubscription.toString(),
+              remainingBalance: (parseFloat(renewalData.monthlySubscriptionFee) - amountForNewSubscription).toString(),
+              paymentMethod: paymentMethod,
+              description: "Payment for new subscription period",
+            };
+            await storage.createPayment(newSubscriptionPayment);
+          }
+        } else {
+          // No outstanding balance, payment goes to new subscription
+          const paymentData = {
+            playerId: id,
+            subscriptionFee: renewalData.monthlySubscriptionFee,
+            amountPaid: amountPaid.toString(),
+            remainingBalance: (parseFloat(renewalData.monthlySubscriptionFee) - parseFloat(amountPaid)).toString(),
+            paymentMethod: paymentMethod,
+            description: "Payment for new subscription period",
+          };
+          await storage.createPayment(paymentData);
+        }
       }
       
       res.json(updatedPlayer);

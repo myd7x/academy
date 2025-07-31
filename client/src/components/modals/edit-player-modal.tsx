@@ -726,6 +726,27 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                     Renewal Summary
                   </h4>
                   <div className="space-y-2 text-sm text-blue-800">
+                    {/* Payment Status */}  
+                    {(() => {
+                      const totalPaid = player.payments?.reduce((sum: number, payment: any) => 
+                        sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
+                      const totalDue = parseFloat(player.monthlySubscriptionFee || "0");
+                      const remainingBalance = Math.max(0, totalDue - totalPaid);
+                      
+                      return remainingBalance > 0 ? (
+                        <div className="bg-yellow-100 p-3 rounded border border-yellow-300 mb-3">
+                          <p className="font-medium text-yellow-800 mb-1">Outstanding Balance</p>
+                          <div className="flex justify-between text-yellow-700">
+                            <span>Current subscription balance:</span>
+                            <span className="font-bold">${remainingBalance.toFixed(2)}</span>
+                          </div>
+                          <p className="text-xs text-yellow-600 mt-1">
+                            This amount must be paid before the new subscription becomes active.
+                          </p>
+                        </div>
+                      ) : null;
+                    })()}
+                    
                     <div className="flex justify-between">
                       <span>Current sessions attended:</span>
                       <span>{player.sessionsAttended}</span>
@@ -746,6 +767,10 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                     <div className="flex justify-between">
                       <span>New subscription end:</span>
                       <span>{renewalForm.watch('subscriptionEndDate') ? format(new Date(renewalForm.watch('subscriptionEndDate')), 'MMM dd, yyyy') : 'Not set'}</span>
+                    </div>
+                    <div className="flex justify-between font-medium">
+                      <span>New subscription fee:</span>
+                      <span>${renewalForm.watch('subscriptionFee') || player.monthlySubscriptionFee}</span>
                     </div>
                   </div>
                 </div>
