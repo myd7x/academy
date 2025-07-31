@@ -213,23 +213,24 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
   };
 
   const onRenewalSubmit = (data: RenewalForm) => {
-    // Calculate outstanding balance
-    const totalPaid = player.payments?.reduce((sum: number, payment: any) => 
+    // Calculate outstanding balance for OLD subscription only
+    const totalPaidForOldSubscription = player.payments?.reduce((sum: number, payment: any) => 
       sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
-    const totalDue = parseFloat(player.monthlySubscriptionFee || "0");
-    const outstandingBalance = Math.max(0, totalDue - totalPaid);
+    const oldSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+    const oldOutstandingBalance = Math.max(0, oldSubscriptionFee - totalPaidForOldSubscription);
     const amountPaid = parseFloat(data.amountPaid || "0");
     
-    // Check if there's outstanding balance and payment is insufficient
-    if (outstandingBalance > 0 && amountPaid < outstandingBalance) {
+    // Check if old subscription has outstanding balance and payment is insufficient to cover it
+    if (oldOutstandingBalance > 0 && amountPaid < oldOutstandingBalance) {
       toast({
-        title: "Payment Required",
-        description: `Outstanding balance of $${outstandingBalance.toFixed(2)} must be paid before renewal. Current payment: $${amountPaid.toFixed(2)}`,
+        title: "Outstanding Balance Must Be Paid",
+        description: `The previous subscription has an outstanding balance of $${oldOutstandingBalance.toFixed(2)} that must be paid before renewal. Current payment: $${amountPaid.toFixed(2)}`,
         variant: "destructive",
       });
       return;
     }
     
+    // If old subscription is fully paid, allow renewal
     renewSubscriptionMutation.mutate(data);
   };
 
@@ -683,24 +684,24 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                     control={renewalForm.control}
                     name="amountPaid"
                     render={({ field }) => {
-                      const totalPaid = player.payments?.reduce((sum: number, payment: any) => 
+                      const totalPaidForOldSubscription = player.payments?.reduce((sum: number, payment: any) => 
                         sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
-                      const totalDue = parseFloat(player.monthlySubscriptionFee || "0");
-                      const outstandingBalance = Math.max(0, totalDue - totalPaid);
+                      const oldSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+                      const oldOutstandingBalance = Math.max(0, oldSubscriptionFee - totalPaidForOldSubscription);
                       
                       return (
                         <FormItem>
                           <FormLabel className="flex items-center justify-between">
                             <span>Amount Paid Today ($)</span>
-                            {outstandingBalance > 0 && (
+                            {oldOutstandingBalance > 0 && (
                               <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                onClick={() => field.onChange(outstandingBalance.toString())}
+                                onClick={() => field.onChange(oldOutstandingBalance.toString())}
                                 className="text-xs h-6 px-2"
                               >
-                                Pay Balance (${outstandingBalance.toFixed(2)})
+                                Pay Old Balance (${oldOutstandingBalance.toFixed(2)})
                               </Button>
                             )}
                           </FormLabel>
@@ -709,13 +710,13 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                               type="number" 
                               step="0.01" 
                               min="0"
-                              placeholder={outstandingBalance > 0 ? outstandingBalance.toFixed(2) : "0.00"}
+                              placeholder={oldOutstandingBalance > 0 ? oldOutstandingBalance.toFixed(2) : "0.00"}
                               {...field} 
                             />
                           </FormControl>
-                          {outstandingBalance > 0 && (
+                          {oldOutstandingBalance > 0 && (
                             <p className="text-xs text-orange-600">
-                              Outstanding balance: ${outstandingBalance.toFixed(2)} - must be paid to proceed
+                              Previous subscription balance: ${oldOutstandingBalance.toFixed(2)} - must be paid to proceed
                             </p>
                           )}
                           <FormMessage />
@@ -779,26 +780,26 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                     </CardHeader>
                     <CardContent className="pt-0">
                       {(() => {
-                        const totalPaid = player.payments?.reduce((sum: number, payment: any) => 
+                        const totalPaidForOldSubscription = player.payments?.reduce((sum: number, payment: any) => 
                           sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
-                        const totalDue = parseFloat(player.monthlySubscriptionFee || "0");
-                        const outstandingBalance = Math.max(0, totalDue - totalPaid);
-                        const paymentPercentage = totalDue > 0 ? (totalPaid / totalDue) * 100 : 0;
+                        const oldSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+                        const oldOutstandingBalance = Math.max(0, oldSubscriptionFee - totalPaidForOldSubscription);
+                        const paymentPercentage = oldSubscriptionFee > 0 ? (totalPaidForOldSubscription / oldSubscriptionFee) * 100 : 0;
                         
                         return (
                           <div className="space-y-3">
                             <div className="flex justify-between text-sm">
-                              <span>Current subscription fee:</span>
-                              <span className="font-medium">${totalDue.toFixed(2)}</span>
+                              <span>Previous subscription fee:</span>
+                              <span className="font-medium">${oldSubscriptionFee.toFixed(2)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
                               <span>Total paid:</span>
-                              <span className="font-medium text-green-600">${totalPaid.toFixed(2)}</span>
+                              <span className="font-medium text-green-600">${totalPaidForOldSubscription.toFixed(2)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
                               <span>Outstanding balance:</span>
-                              <span className={`font-medium ${outstandingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                                ${outstandingBalance.toFixed(2)}
+                              <span className={`font-medium ${oldOutstandingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                ${oldOutstandingBalance.toFixed(2)}
                               </span>
                             </div>
                             
@@ -814,11 +815,11 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                             </p>
                             
                             {/* Outstanding Balance Warning */}
-                            {outstandingBalance > 0 && (
+                            {oldOutstandingBalance > 0 && (
                               <div className="bg-red-50 border border-red-200 p-3 rounded">
                                 <p className="text-sm font-medium text-red-800">⚠️ Payment Required</p>
                                 <p className="text-xs text-red-600 mt-1">
-                                  Outstanding balance of ${outstandingBalance.toFixed(2)} must be paid to proceed with renewal.
+                                  Previous subscription has outstanding balance of ${oldOutstandingBalance.toFixed(2)} that must be paid before renewal.
                                 </p>
                               </div>
                             )}
@@ -891,34 +892,34 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                           
                           {/* Payment Allocation */}
                           {(() => {
-                            const totalPaid = player.payments?.reduce((sum: number, payment: any) => 
+                            const totalPaidForOldSubscription = player.payments?.reduce((sum: number, payment: any) => 
                               sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
-                            const totalDue = parseFloat(player.monthlySubscriptionFee || "0");
-                            const outstandingBalance = Math.max(0, totalDue - totalPaid);
+                            const oldSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+                            const oldOutstandingBalance = Math.max(0, oldSubscriptionFee - totalPaidForOldSubscription);
                             const currentPayment = parseFloat(renewalForm.watch('amountPaid') || "0");
                             const newSubscriptionFee = parseFloat(renewalForm.watch('subscriptionFee') || player.monthlySubscriptionFee || "0");
                             
                             if (currentPayment > 0) {
-                              const paymentForOldBalance = Math.min(currentPayment, outstandingBalance);
-                              const paymentForNewSubscription = Math.max(0, currentPayment - outstandingBalance);
+                              const paymentForOldBalance = Math.min(currentPayment, oldOutstandingBalance);
+                              const paymentForNewSubscription = Math.max(0, currentPayment - oldOutstandingBalance);
                               
                               return (
                                 <div className="mt-3 p-3 bg-white rounded border">
                                   <p className="text-xs font-medium text-gray-700 mb-2">Payment Allocation (${currentPayment.toFixed(2)}):</p>
                                   {paymentForOldBalance > 0 && (
                                     <div className="flex justify-between text-xs">
-                                      <span>→ Outstanding balance:</span>
+                                      <span>→ Previous subscription balance:</span>
                                       <span className="font-medium text-orange-600">${paymentForOldBalance.toFixed(2)}</span>
                                     </div>
                                   )}
                                   {paymentForNewSubscription > 0 && (
                                     <div className="flex justify-between text-xs">
-                                      <span>→ New subscription:</span>
+                                      <span>→ New subscription advance:</span>
                                       <span className="font-medium text-green-600">${paymentForNewSubscription.toFixed(2)}</span>
                                     </div>
                                   )}
                                   <div className="flex justify-between text-xs mt-1 pt-1 border-t">
-                                    <span>New subscription balance:</span>
+                                    <span>New subscription remaining:</span>
                                     <span className="font-medium">${Math.max(0, newSubscriptionFee - paymentForNewSubscription).toFixed(2)}</span>
                                   </div>
                                 </div>
@@ -942,12 +943,12 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                     Cancel
                   </Button>
                   {(() => {
-                    const totalPaid = player.payments?.reduce((sum: number, payment: any) => 
+                    const totalPaidForOldSubscription = player.payments?.reduce((sum: number, payment: any) => 
                       sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
-                    const totalDue = parseFloat(player.monthlySubscriptionFee || "0");
-                    const outstandingBalance = Math.max(0, totalDue - totalPaid);
+                    const oldSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+                    const oldOutstandingBalance = Math.max(0, oldSubscriptionFee - totalPaidForOldSubscription);
                     const currentPayment = parseFloat(renewalForm.watch('amountPaid') || "0");
-                    const canRenew = outstandingBalance === 0 || currentPayment >= outstandingBalance;
+                    const canRenew = oldOutstandingBalance === 0 || currentPayment >= oldOutstandingBalance;
                     
                     return (
                       <Button 
@@ -957,13 +958,13 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                           : 'bg-gray-400 cursor-not-allowed'
                         } text-white`}
                         disabled={renewSubscriptionMutation.isPending || !canRenew}
-                        title={!canRenew ? `Outstanding balance of $${outstandingBalance.toFixed(2)} must be paid` : ''}
+                        title={!canRenew ? `Previous subscription balance of $${oldOutstandingBalance.toFixed(2)} must be paid` : ''}
                       >
                         {renewSubscriptionMutation.isPending 
                           ? "Processing..." 
                           : canRenew 
                             ? "Renew Subscription" 
-                            : `Pay Balance ($${outstandingBalance.toFixed(2)}) to Renew`
+                            : `Pay Old Balance ($${oldOutstandingBalance.toFixed(2)}) First`
                         }
                       </Button>
                     );
