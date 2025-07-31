@@ -56,6 +56,8 @@ const editPlayerSchema = z.object({
 const renewalSchema = z.object({
   subscriptionFee: z.string().min(1, "Subscription fee is required"),
   totalSessionsAllowed: z.string().min(1, "Sessions allowed is required"),
+  subscriptionStartDate: z.string().min(1, "Subscription start date is required"),
+  subscriptionEndDate: z.string().min(1, "Subscription end date is required"),
   amountPaid: z.string().optional(),
   paymentMethod: z.string(),
   description: z.string().optional(),
@@ -125,9 +127,16 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
         specialNotes: player.specialNotes || "",
       });
       
+      const today = new Date().toISOString().split('T')[0];
+      const oneMonthLater = new Date();
+      oneMonthLater.setMonth(oneMonthLater.getMonth() + 1);
+      const oneMonthLaterStr = oneMonthLater.toISOString().split('T')[0];
+      
       renewalForm.reset({
         subscriptionFee: player.monthlySubscriptionFee || "100",
         totalSessionsAllowed: player.totalSessionsAllowed?.toString() || "8",
+        subscriptionStartDate: today,
+        subscriptionEndDate: oneMonthLaterStr,
         amountPaid: "0",
         paymentMethod: "cash",
         description: "Subscription renewal",
@@ -168,6 +177,8 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
       return apiRequest("POST", `/api/players/${player.id}/renew`, {
         subscriptionFee: data.subscriptionFee,
         totalSessionsAllowed: parseInt(data.totalSessionsAllowed),
+        subscriptionStartDate: data.subscriptionStartDate,
+        subscriptionEndDate: data.subscriptionEndDate,
         amountPaid: parseFloat(data.amountPaid || "0"),
         paymentMethod: data.paymentMethod,
         description: data.description || "Subscription renewal",
@@ -612,6 +623,42 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField
                     control={renewalForm.control}
+                    name="subscriptionStartDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Subscription Start Date *</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="date" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={renewalForm.control}
+                    name="subscriptionEndDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Subscription End Date *</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="date" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField
+                    control={renewalForm.control}
                     name="amountPaid"
                     render={({ field }) => (
                       <FormItem>
@@ -694,7 +741,11 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                     </div>
                     <div className="flex justify-between">
                       <span>New subscription start:</span>
-                      <span>Today ({format(new Date(), 'MMM dd, yyyy')})</span>
+                      <span>{renewalForm.watch('subscriptionStartDate') ? format(new Date(renewalForm.watch('subscriptionStartDate')), 'MMM dd, yyyy') : 'Not set'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>New subscription end:</span>
+                      <span>{renewalForm.watch('subscriptionEndDate') ? format(new Date(renewalForm.watch('subscriptionEndDate')), 'MMM dd, yyyy') : 'Not set'}</span>
                     </div>
                   </div>
                 </div>

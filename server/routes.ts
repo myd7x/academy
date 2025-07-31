@@ -240,7 +240,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/players/:id/renew", async (req, res) => {
     try {
       const { id } = req.params;
-      const { subscriptionFee, totalSessionsAllowed, amountPaid = 0, paymentMethod = 'cash', description = 'Subscription renewal' } = req.body;
+      const { 
+        subscriptionFee, 
+        totalSessionsAllowed, 
+        subscriptionStartDate,
+        subscriptionEndDate,
+        amountPaid = 0, 
+        paymentMethod = 'cash', 
+        description = 'Subscription renewal' 
+      } = req.body;
       
       // Get current player
       const currentPlayer = await storage.getPlayer(id);
@@ -248,16 +256,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Player not found" });
       }
       
-      // Calculate new dates
-      const newSubscriptionDate = new Date();
-      const newRenewalDate = new Date(newSubscriptionDate);
-      newRenewalDate.setMonth(newRenewalDate.getMonth() + 1);
+      // Use provided dates or calculate new dates
+      const newSubscriptionDate = subscriptionStartDate ? new Date(subscriptionStartDate) : new Date();
+      const newRenewalDate = subscriptionEndDate ? new Date(subscriptionEndDate) : (() => {
+        const calculated = new Date(newSubscriptionDate);
+        calculated.setMonth(calculated.getMonth() + 1);
+        return calculated;
+      })();
       
       // Reset player data for renewal
       const renewalData = {
         subscriptionDate: newSubscriptionDate,
         renewalDate: newRenewalDate,
-        subscriptionEndDate: new Date(newRenewalDate.getTime() + (30 * 24 * 60 * 60 * 1000)), // 30 days from renewal
+        subscriptionEndDate: newRenewalDate, // Use the renewal date as end date
         subscriptionStatus: 'active' as any,
         sessionsAttended: 0,
         totalSessionsAllowed: totalSessionsAllowed || currentPlayer.totalSessionsAllowed,

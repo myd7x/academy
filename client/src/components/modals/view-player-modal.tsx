@@ -182,6 +182,16 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
               </div>
 
               <div className="flex items-center space-x-3">
+                <div className="h-5 w-5 flex items-center justify-center bg-gray-100 rounded text-xs font-mono text-gray-600">
+                  ID
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-900 font-mono">{playerData.id}</p>
+                  <p className="text-sm text-gray-500">Player ID</p>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-3">
                 <Calendar className="h-5 w-5 text-gray-400" />
                 <div>
                   <p className="text-sm font-medium text-gray-900">
@@ -220,6 +230,33 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
                   <p className="text-sm text-gray-500 mt-1">Activity</p>
                 </div>
               </div>
+
+              {/* Medical Information */}
+              {(playerData.medicalConditions || playerData.allergies || playerData.emergencyContact) && (
+                <div className="mt-4 p-3 bg-red-50 rounded-lg border border-red-200">
+                  <h4 className="text-sm font-medium text-red-900 mb-2">Medical Information</h4>
+                  <div className="space-y-2">
+                    {playerData.medicalConditions && (
+                      <div>
+                        <p className="text-xs text-red-700 font-medium">Medical Conditions:</p>
+                        <p className="text-xs text-red-800">{playerData.medicalConditions}</p>
+                      </div>
+                    )}
+                    {playerData.allergies && (
+                      <div>
+                        <p className="text-xs text-red-700 font-medium">Allergies:</p>
+                        <p className="text-xs text-red-800">{playerData.allergies}</p>
+                      </div>
+                    )}
+                    {playerData.emergencyContact && (
+                      <div>
+                        <p className="text-xs text-red-700 font-medium">Emergency Contact:</p>
+                        <p className="text-xs text-red-800">{playerData.emergencyContact}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

@@ -65,8 +65,6 @@ export default function PaymentRecords() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {(payments as any)?.slice(0, 10).map((payment: any) => {
                   const method = PAYMENT_METHODS[payment.paymentMethod as keyof typeof PAYMENT_METHODS];
-                  console.log('DEBUG: payment object keys:', Object.keys(payment));
-                  console.log('DEBUG: playerName value:', payment.playerName);
                   return (
                     <tr key={payment.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
