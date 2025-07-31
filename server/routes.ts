@@ -256,16 +256,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Player not found" });
       }
 
-      // Check if current subscription is fully paid before allowing renewal
-      const currentSubscriptionFee = parseFloat(currentPlayer.monthlySubscriptionFee || "0");
-      const currentPayments = await storage.getPlayerPayments(id);
-      const totalPaidForCurrent = currentPayments.reduce((sum: number, payment: any) => 
-        sum + parseFloat(payment.amountPaid || "0"), 0);
+      // Validate that full payment is made
+      const subscriptionFeeAmount = parseFloat(subscriptionFee);
+      const amountPaidValue = parseFloat(amountPaid.toString());
       
-      if (totalPaidForCurrent < currentSubscriptionFee) {
-        const remainingBalance = currentSubscriptionFee - totalPaidForCurrent;
+      if (amountPaidValue < subscriptionFeeAmount) {
         return res.status(400).json({ 
-          message: `Cannot renew subscription. Please complete payment for current subscription first. Remaining balance: $${remainingBalance.toFixed(2)}`
+          message: `Full payment required. Subscription fee is $${subscriptionFeeAmount.toFixed(2)} but only $${amountPaidValue.toFixed(2)} was paid.`
         });
       }
       
@@ -294,16 +291,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update player
       const updatedPlayer = await storage.updatePlayer(id, renewalData);
       
-      // Create payment record if amount paid is provided for the NEW subscription period
+      // Create payment record if amount paid is provided
       if (amountPaid > 0) {
-        const newSubscriptionFee = parseFloat(subscriptionFee);
         const paymentData = {
           playerId: id,
-          subscriptionFee: newSubscriptionFee.toString(),
+          subscriptionFee: renewalData.monthlySubscriptionFee,
           amountPaid: amountPaid.toString(),
-          remainingBalance: Math.max(0, newSubscriptionFee - parseFloat(amountPaid)).toString(),
+          remainingBalance: (parseFloat(renewalData.monthlySubscriptionFee) - parseFloat(amountPaid)).toString(),
           paymentMethod: paymentMethod,
-          description: description || `New subscription payment - ${new Date(subscriptionStartDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`,
+          description: description,
         };
         
         await storage.createPayment(paymentData);

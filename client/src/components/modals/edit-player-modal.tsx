@@ -137,7 +137,7 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
         totalSessionsAllowed: player.totalSessionsAllowed?.toString() || "8",
         subscriptionStartDate: today,
         subscriptionEndDate: oneMonthLaterStr,
-        amountPaid: "0", // Start with 0, user can choose amount
+        amountPaid: player.monthlySubscriptionFee || "100", // Default to full amount
         paymentMethod: "cash",
         description: "Subscription renewal",
       });
@@ -174,12 +174,20 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
 
   const renewSubscriptionMutation = useMutation({
     mutationFn: async (data: RenewalForm) => {
+      const subscriptionFee = parseFloat(data.subscriptionFee);
+      const amountPaid = parseFloat(data.amountPaid || "0");
+      
+      // Validate that the full amount is paid
+      if (amountPaid < subscriptionFee) {
+        throw new Error(`Full payment required. You need to pay $${subscriptionFee.toFixed(2)} but only paid $${amountPaid.toFixed(2)}`);
+      }
+      
       return apiRequest("POST", `/api/players/${player.id}/renew`, {
         subscriptionFee: data.subscriptionFee,
         totalSessionsAllowed: parseInt(data.totalSessionsAllowed),
         subscriptionStartDate: data.subscriptionStartDate,
         subscriptionEndDate: data.subscriptionEndDate,
-        amountPaid: parseFloat(data.amountPaid || "0"),
+        amountPaid: amountPaid,
         paymentMethod: data.paymentMethod,
         description: data.description || "Subscription renewal",
       });
@@ -217,13 +225,6 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
 
   const remainingSessions = player.totalSessionsAllowed - player.sessionsAttended;
   const activity = ACTIVITIES[player.activity as keyof typeof ACTIVITIES];
-  
-  // Calculate current payment status
-  const currentSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
-  const totalPaidForCurrent = player.payments?.reduce((sum: number, payment: any) => 
-    sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
-  const currentBalance = Math.max(0, currentSubscriptionFee - totalPaidForCurrent);
-  const isCurrentlyFullyPaid = currentBalance === 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -580,18 +581,7 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
               <span>Renew Subscription</span>
             </CardTitle>
             <CardDescription>
-              Start a new subscription period and reset session counts. This will create a new subscription cycle.
-              {!isCurrentlyFullyPaid && (
-                <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <div className="text-red-800 text-sm font-medium">⚠️ Current Subscription Payment Required</div>
-                  <div className="text-red-700 text-sm mt-1">
-                    Remaining balance for current subscription: <span className="font-medium">${currentBalance.toFixed(2)}</span>
-                  </div>
-                  <div className="text-red-600 text-xs mt-1">
-                    Please complete payment for current subscription before renewing.
-                  </div>
-                </div>
-              )}
+              Start a new subscription period and reset session counts. This will create a new subscription cycle from today.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -680,18 +670,18 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                     name="amountPaid"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Amount Paid Today ($)</FormLabel>
+                        <FormLabel>Amount Paid Today ($) *</FormLabel>
                         <FormControl>
                           <Input 
                             type="number" 
                             step="0.01" 
                             min="0"
-                            placeholder="0.00"
+                            placeholder={`Full amount required: ${renewalForm.watch('subscriptionFee') || '0.00'}`}
                             {...field} 
                           />
                         </FormControl>
-                        <div className="text-sm text-blue-600 mt-1">
-                          Optional payment for new subscription period
+                        <div className="text-sm text-orange-600 mt-1">
+                          ⚠️ Full payment of ${renewalForm.watch('subscriptionFee') || '0.00'} is required to renew subscription
                         </div>
                         <FormMessage />
                       </FormItem>
@@ -782,15 +772,10 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                   <Button 
                     type="submit" 
                     className="bg-green-600 hover:bg-green-700 text-white"
-                    disabled={renewSubscriptionMutation.isPending || !isCurrentlyFullyPaid}
+                    disabled={renewSubscriptionMutation.isPending}
                   >
                     {renewSubscriptionMutation.isPending ? "Renewing..." : "Renew Subscription"}
                   </Button>
-                  {!isCurrentlyFullyPaid && (
-                    <div className="text-sm text-red-600 mt-2">
-                      Complete current subscription payment to enable renewal
-                    </div>
-                  )}
                 </div>
               </form>
             </Form>
