@@ -208,6 +208,21 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
   };
 
   const onRenewalSubmit = (data: RenewalForm) => {
+    // Calculate payment breakdown to show user what happens
+    const totalPaidByPlayer = player.payments?.reduce((sum: number, payment: any) => 
+      sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
+    const currentSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+    const outstandingBalance = Math.max(0, currentSubscriptionFee - totalPaidByPlayer);
+    const paymentAmount = parseFloat(data.amountPaid || "0");
+    
+    if (outstandingBalance > 0 && paymentAmount > 0) {
+      const toastMessage = `Payment allocated: $${Math.min(paymentAmount, outstandingBalance).toFixed(2)} to outstanding balance, $${Math.max(0, paymentAmount - outstandingBalance).toFixed(2)} to new subscription`;
+      toast({
+        title: "Processing Renewal Payment",
+        description: toastMessage,
+      });
+    }
+    
     renewSubscriptionMutation.mutate(data);
   };
 
@@ -660,21 +675,59 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                   <FormField
                     control={renewalForm.control}
                     name="amountPaid"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Amount Paid Today ($)</FormLabel>
-                        <FormControl>
-                          <Input 
-                            type="number" 
-                            step="0.01" 
-                            min="0"
-                            placeholder="0.00" 
-                            {...field} 
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    render={({ field }) => {
+                      const totalPaidByPlayer = player.payments?.reduce((sum: number, payment: any) => 
+                        sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
+                      const currentSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+                      const outstandingBalance = Math.max(0, currentSubscriptionFee - totalPaidByPlayer);
+                      const newSubscriptionFee = parseFloat(renewalForm.watch('subscriptionFee') || player.monthlySubscriptionFee || "0");
+                      const totalNeeded = outstandingBalance + newSubscriptionFee;
+                      
+                      return (
+                        <FormItem>
+                          <FormLabel className="flex items-center justify-between">
+                            <span>Amount Paid Today ($)</span>
+                            <div className="space-x-1">
+                              {outstandingBalance > 0 && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => field.onChange(outstandingBalance.toString())}
+                                  className="text-xs h-6 px-2"
+                                >
+                                  Pay Balance (${outstandingBalance.toFixed(2)})
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => field.onChange(totalNeeded.toString())}
+                                className="text-xs h-6 px-2"
+                              >
+                                Pay All (${totalNeeded.toFixed(2)})
+                              </Button>
+                            </div>
+                          </FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              min="0"
+                              placeholder="0.00" 
+                              {...field} 
+                            />
+                          </FormControl>
+                          {outstandingBalance > 0 && (
+                            <p className="text-xs text-gray-600">
+                              💡 Outstanding balance: ${outstandingBalance.toFixed(2)} will be paid first
+                            </p>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
                   />
 
                   <FormField
@@ -720,39 +773,144 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
                   )}
                 />
 
-                <div className="bg-blue-50 p-4 rounded-lg">
-                  <h4 className="font-medium text-blue-900 mb-2 flex items-center">
-                    <RefreshCw className="w-4 h-4 mr-2" />
-                    Renewal Summary
-                  </h4>
-                  <div className="space-y-2 text-sm text-blue-800">
-                    <div className="flex justify-between">
-                      <span>Current sessions attended:</span>
-                      <span>{player.sessionsAttended}</span>
+                {/* Payment Status Card */}
+                <Card className="bg-gray-50">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm flex items-center">
+                      <CreditCard className="w-4 h-4 mr-2" />
+                      Current Payment Status
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    {(() => {
+                      const totalPaidByPlayer = player.payments?.reduce((sum: number, payment: any) => 
+                        sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
+                      const currentSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+                      const outstandingBalance = Math.max(0, currentSubscriptionFee - totalPaidByPlayer);
+                      const paymentPercentage = currentSubscriptionFee > 0 ? (totalPaidByPlayer / currentSubscriptionFee) * 100 : 0;
+                      
+                      return (
+                        <div className="space-y-3">
+                          <div className="flex justify-between text-sm">
+                            <span>Current subscription fee:</span>
+                            <span className="font-medium">${currentSubscriptionFee.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span>Total paid:</span>
+                            <span className="font-medium text-green-600">${totalPaidByPlayer.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span>Outstanding balance:</span>
+                            <span className={`font-medium ${outstandingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                              ${outstandingBalance.toFixed(2)}
+                            </span>
+                          </div>
+                          
+                          {/* Payment Progress Bar */}
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div 
+                              className={`h-2 rounded-full ${paymentPercentage >= 100 ? 'bg-green-500' : 'bg-yellow-500'}`}
+                              style={{ width: `${Math.min(paymentPercentage, 100)}%` }}
+                            />
+                          </div>
+                          <p className="text-xs text-gray-600">
+                            {paymentPercentage >= 100 ? 'Fully Paid' : `${paymentPercentage.toFixed(0)}% paid`}
+                          </p>
+                          
+                          {/* Outstanding Balance Warning */}
+                          {outstandingBalance > 0 && (
+                            <div className="bg-orange-50 border border-orange-200 p-3 rounded">
+                              <p className="text-sm font-medium text-orange-800">💡 Payment Info</p>
+                              <p className="text-xs text-orange-600 mt-1">
+                                Outstanding balance of ${outstandingBalance.toFixed(2)} will be paid first from today's payment, then remainder goes to new subscription.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </CardContent>
+                </Card>
+
+                {/* Renewal Summary */}
+                <Card className="bg-blue-50">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm flex items-center">
+                      <RefreshCw className="w-4 h-4 mr-2" />
+                      Renewal Summary
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="space-y-2 text-sm text-blue-800">
+                      <div className="flex justify-between">
+                        <span>Current sessions attended:</span>
+                        <span>{player.sessionsAttended}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Current sessions remaining:</span>
+                        <span>{remainingSessions}</span>
+                      </div>
+                      <Separator className="my-2" />
+                      <div className="flex justify-between font-medium">
+                        <span>After renewal sessions:</span>
+                        <span>{renewalForm.watch('totalSessionsAllowed') || player.totalSessionsAllowed} (Reset to full)</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>New subscription start:</span>
+                        <span>{renewalForm.watch('subscriptionStartDate') ? format(new Date(renewalForm.watch('subscriptionStartDate')), 'MMM dd, yyyy') : 'Not set'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>New subscription end:</span>
+                        <span>{renewalForm.watch('subscriptionEndDate') ? format(new Date(renewalForm.watch('subscriptionEndDate')), 'MMM dd, yyyy') : 'Not set'}</span>
+                      </div>
+                      <div className="flex justify-between font-medium">
+                        <span>New subscription fee:</span>
+                        <span>${renewalForm.watch('subscriptionFee') || player.monthlySubscriptionFee}</span>
+                      </div>
+                      
+                      {/* Payment Allocation Preview */}
+                      {(() => {
+                        const totalPaidByPlayer = player.payments?.reduce((sum: number, payment: any) => 
+                          sum + parseFloat(payment.amountPaid || "0"), 0) || 0;
+                        const currentSubscriptionFee = parseFloat(player.monthlySubscriptionFee || "0");
+                        const outstandingBalance = Math.max(0, currentSubscriptionFee - totalPaidByPlayer);
+                        const paymentAmount = parseFloat(renewalForm.watch('amountPaid') || "0");
+                        const newSubscriptionFee = parseFloat(renewalForm.watch('subscriptionFee') || player.monthlySubscriptionFee || "0");
+                        
+                        if (paymentAmount > 0) {
+                          const toOutstanding = Math.min(paymentAmount, outstandingBalance);
+                          const toNewSubscription = Math.max(0, paymentAmount - outstandingBalance);
+                          
+                          return (
+                            <>
+                              <Separator className="my-2" />
+                              <div className="bg-white p-3 rounded border">
+                                <p className="text-xs font-medium text-gray-700 mb-2">Today's Payment Allocation (${paymentAmount.toFixed(2)}):</p>
+                                {toOutstanding > 0 && (
+                                  <div className="flex justify-between text-xs">
+                                    <span>→ Outstanding balance:</span>
+                                    <span className="font-medium text-orange-600">${toOutstanding.toFixed(2)}</span>
+                                  </div>
+                                )}
+                                {toNewSubscription > 0 && (
+                                  <div className="flex justify-between text-xs">
+                                    <span>→ New subscription:</span>
+                                    <span className="font-medium text-green-600">${toNewSubscription.toFixed(2)}</span>
+                                  </div>
+                                )}
+                                <div className="flex justify-between text-xs mt-1 pt-1 border-t">
+                                  <span>New subscription remaining:</span>
+                                  <span className="font-medium">${Math.max(0, newSubscriptionFee - toNewSubscription).toFixed(2)}</span>
+                                </div>
+                              </div>
+                            </>
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
-                    <div className="flex justify-between">
-                      <span>Current sessions remaining:</span>
-                      <span>{remainingSessions}</span>
-                    </div>
-                    <Separator className="my-2" />
-                    <div className="flex justify-between font-medium">
-                      <span>After renewal sessions:</span>
-                      <span>{renewalForm.watch('totalSessionsAllowed') || player.totalSessionsAllowed} (Reset to full)</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>New subscription start:</span>
-                      <span>{renewalForm.watch('subscriptionStartDate') ? format(new Date(renewalForm.watch('subscriptionStartDate')), 'MMM dd, yyyy') : 'Not set'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>New subscription end:</span>
-                      <span>{renewalForm.watch('subscriptionEndDate') ? format(new Date(renewalForm.watch('subscriptionEndDate')), 'MMM dd, yyyy') : 'Not set'}</span>
-                    </div>
-                    <div className="flex justify-between font-medium">
-                      <span>New subscription fee:</span>
-                      <span>${renewalForm.watch('subscriptionFee') || player.monthlySubscriptionFee}</span>
-                    </div>
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
 
                 <div className="flex justify-end space-x-3 pt-6">
                   <Button 
