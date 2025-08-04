@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Receipt, Eye, Calendar, Filter } from "lucide-react";
+import { Receipt, Calendar, Filter } from "lucide-react";
 import { PAYMENT_METHODS, PAYMENT_STATUS_COLORS } from "@/lib/constants";
 import { format, startOfMonth, endOfMonth, parseISO } from "date-fns";
 import ReceiptModal from "@/components/modals/receipt-modal";
@@ -53,10 +53,7 @@ export default function PaymentRecords() {
     }
   };
 
-  const handleDetailsClick = (payment: any) => {
-    // For now, generate and download PDF with details
-    handleReceiptClick(payment);
-  };
+
 
   // Force refetch when component mounts
   React.useEffect(() => {
@@ -185,7 +182,7 @@ export default function PaymentRecords() {
                             {payment.paymentStatus.charAt(0).toUpperCase() + payment.paymentStatus.slice(1)}
                           </span>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                           <Button 
                             variant="link" 
                             className="text-academy-blue hover:text-academy-blue-light p-0"
@@ -193,14 +190,6 @@ export default function PaymentRecords() {
                           >
                             <Receipt className="h-4 w-4 mr-1" />
                             Receipt
-                          </Button>
-                          <Button 
-                            variant="link" 
-                            className="text-gray-600 hover:text-gray-900 p-0"
-                            onClick={() => handleDetailsClick(payment)}
-                          >
-                            <Eye className="h-4 w-4 mr-1" />
-                            Details
                           </Button>
                         </td>
                       </tr>

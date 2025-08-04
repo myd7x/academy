@@ -104,7 +104,6 @@ export default function ReceiptModal({
           {/* Footer */}
           <div className="text-center mt-6 pt-4 border-t border-gray-200">
             <p className="text-xs text-gray-500">Thank you for choosing E1 Sport Champions Academy</p>
-            <p className="text-xs text-gray-500 mt-1">Contact: info@e1sport.com | +966 XXX XXX XXX</p>
           </div>
         </div>
 

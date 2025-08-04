@@ -6,6 +6,14 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
+### August 4, 2025 - Receipt & Payment System Improvements  
+- ✓ Fixed subscription period update in edit player - now properly updates both start and end dates
+- ✓ Removed contact information from receipt footers for cleaner presentation
+- ✓ Simplified payment actions by removing Details button (Receipt handles both functions)
+- ✓ Enhanced monthly transaction filtering by player with date range support
+- ✓ Fixed PDF generator to exclude contact details for professional receipts
+- ✓ Streamlined payment UI for better user experience
+
 ### July 31, 2025 - Player View Enhancement & Smart Renewal Payment System
 - ✓ Fixed payment records to display player names instead of "Unknown Player"
 - ✓ Added Player ID display to view player modal for easy reference

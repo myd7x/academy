@@ -209,13 +209,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (req.body.subscriptionDate) {
         updateData.subscriptionDate = new Date(req.body.subscriptionDate);
-        const renewalDate = new Date(updateData.subscriptionDate);
-        renewalDate.setMonth(renewalDate.getMonth() + 1);
-        updateData.renewalDate = renewalDate;
+        // Update renewalDate when subscriptionDate changes
+        if (req.body.subscriptionEndDate) {
+          updateData.renewalDate = new Date(req.body.subscriptionEndDate);
+        } else {
+          const renewalDate = new Date(updateData.subscriptionDate);
+          renewalDate.setMonth(renewalDate.getMonth() + 1);
+          updateData.renewalDate = renewalDate;
+        }
       }
       
       if (req.body.subscriptionEndDate) {
         updateData.subscriptionEndDate = new Date(req.body.subscriptionEndDate);
+        // Also update renewalDate to match subscriptionEndDate
+        updateData.renewalDate = new Date(req.body.subscriptionEndDate);
       }
       
       if (req.body.pausedDate) {

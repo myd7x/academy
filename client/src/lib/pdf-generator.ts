@@ -45,7 +45,6 @@ export function generateReceipt(player: Player, payment: Payment) {
   pdf.setFontSize(10);
   pdf.setTextColor(100, 100, 100);
   pdf.text('Thank you for choosing E1 Sport Champions Academy', 105, startY + 120, { align: 'center' });
-  pdf.text('Contact: info@e1sport.com | +966 XXX XXX XXX', 105, startY + 130, { align: 'center' });
   
   return pdf;
 }
