@@ -13,6 +13,9 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 - ✓ Enhanced monthly transaction filtering by player with date range support
 - ✓ Fixed PDF generator to exclude contact details for professional receipts
 - ✓ Streamlined payment UI for better user experience
+- ✓ Fixed subscription period selection during player creation - now respects user-chosen dates
+- ✓ Enhanced subscription period display to show actual duration instead of "Monthly Plan"
+- ✓ Improved form data submission to properly handle custom subscription end dates
 
 ### July 31, 2025 - Player View Enhancement & Smart Renewal Payment System
 - ✓ Fixed payment records to display player names instead of "Unknown Player"

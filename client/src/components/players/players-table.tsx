@@ -98,7 +98,19 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                   <div>{format(new Date(player.subscriptionDate), 'MMM dd, yyyy')} - {format(new Date(player.renewalDate), 'MMM dd, yyyy')}</div>
-                  <div className="text-xs text-gray-500">Monthly Plan</div>
+                  <div className="text-xs text-gray-500">
+                    {(() => {
+                      const startDate = new Date(player.subscriptionDate);
+                      const endDate = new Date(player.renewalDate);
+                      const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
+                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                      
+                      if (diffDays <= 7) return `${diffDays} Day${diffDays > 1 ? 's' : ''} Plan`;
+                      if (diffDays <= 14) return `${Math.round(diffDays / 7)} Week${Math.round(diffDays / 7) > 1 ? 's' : ''} Plan`;
+                      if (diffDays <= 45) return `${Math.round(diffDays / 30)} Month${Math.round(diffDays / 30) > 1 ? 's' : ''} Plan`;
+                      return `${Math.round(diffDays / 30)} Month${Math.round(diffDays / 30) > 1 ? 's' : ''} Plan`;
+                    })()}
+                  </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SUBSCRIPTION_STATUS_COLORS[player.subscriptionStatus as keyof typeof SUBSCRIPTION_STATUS_COLORS]}`}>
