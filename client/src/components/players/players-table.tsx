@@ -97,11 +97,13 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  <div>{format(new Date(player.subscriptionDate), 'MMM dd, yyyy')} - {format(new Date(player.renewalDate), 'MMM dd, yyyy')}</div>
+                  <div>
+                    {format(new Date(player.subscriptionDate), 'MMM dd, yyyy')} - {format(new Date(player.subscriptionEndDate || player.renewalDate), 'MMM dd, yyyy')}
+                  </div>
                   <div className="text-xs text-gray-500">
                     {(() => {
                       const startDate = new Date(player.subscriptionDate);
-                      const endDate = new Date(player.renewalDate);
+                      const endDate = new Date(player.subscriptionEndDate || player.renewalDate);
                       const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
                       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
                       
