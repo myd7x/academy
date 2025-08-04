@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -40,6 +41,9 @@ export default function ReceiptModal({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Payment Receipt</DialogTitle>
+          <DialogDescription>
+            Download or print payment receipt for {player.fullName}
+          </DialogDescription>
         </DialogHeader>
 
         <div id="receipt-content" className="p-6">

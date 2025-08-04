@@ -331,13 +331,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/payments", async (req, res) => {
     try {
       const playerId = req.query.playerId as string;
-      if (playerId) {
-        // Fetch payments for specific player
-        const payments = await storage.getPlayerPayments(playerId);
+      const startDate = req.query.startDate as string;
+      const endDate = req.query.endDate as string;
+      
+      if (playerId && playerId !== "all") {
+        // Fetch payments for specific player with date filtering
+        let payments = await storage.getPlayerPayments(playerId);
+        
+        // Apply date filtering if provided
+        if (startDate && endDate) {
+          const start = new Date(startDate);
+          const end = new Date(endDate);
+          payments = payments.filter((payment: any) => {
+            const paymentDate = new Date(payment.paymentDate);
+            return paymentDate >= start && paymentDate <= end;
+          });
+        }
+        
         res.json(payments);
       } else {
-        // Fetch all payments
-        const payments = await storage.getPayments();
+        // Fetch all payments with date filtering
+        let payments = await storage.getPayments();
+        
+        // Apply date filtering if provided
+        if (startDate && endDate) {
+          const start = new Date(startDate);
+          const end = new Date(endDate);
+          payments = payments.filter((payment: any) => {
+            const paymentDate = new Date(payment.paymentDate);
+            return paymentDate >= start && paymentDate <= end;
+          });
+        }
+        
         res.json(payments);
       }
     } catch (error) {
