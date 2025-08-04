@@ -128,10 +128,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     { name: 'medicalForm', maxCount: 1 }
   ]), async (req, res) => {
     try {
-      // Parse subscription date and calculate renewal date (subscription date + 1 month)
+      // Parse subscription date and end date
       const subscriptionDate = new Date(req.body.subscriptionDate);
-      const renewalDate = new Date(subscriptionDate);
-      renewalDate.setMonth(renewalDate.getMonth() + 1);
+      
+      // Use provided end date or calculate renewal date (subscription date + 1 month)
+      let renewalDate: Date;
+      let subscriptionEndDate: Date;
+      
+      if (req.body.subscriptionEndDate) {
+        subscriptionEndDate = new Date(req.body.subscriptionEndDate);
+        renewalDate = new Date(req.body.subscriptionEndDate);
+      } else {
+        renewalDate = new Date(subscriptionDate);
+        renewalDate.setMonth(renewalDate.getMonth() + 1);
+        subscriptionEndDate = new Date(renewalDate);
+      }
 
       // Validate player data
       const playerData = insertPlayerSchema.parse({
@@ -142,6 +153,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         activity: req.body.activity,
         subscriptionDate: subscriptionDate,
         renewalDate: renewalDate,
+        subscriptionEndDate: subscriptionEndDate,
         totalSessionsAllowed: parseInt(req.body.totalSessionsAllowed) || 8,
         monthlySubscriptionFee: Array.isArray(req.body.subscriptionFee) ? req.body.subscriptionFee[0] : (req.body.subscriptionFee || "200"),
         discountPercentage: Array.isArray(req.body.discountPercentage) ? req.body.discountPercentage[0] : (req.body.discountPercentage || "0"),
