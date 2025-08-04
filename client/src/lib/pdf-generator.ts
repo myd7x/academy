@@ -24,13 +24,13 @@ export function generateReceipt(player: Player, payment: Payment) {
   pdf.text(`Receipt #: ${payment.receiptNumber}`, 20, startY);
   pdf.text(`Player: ${player.fullName}`, 20, startY + 10);
   
-  const activity = ACTIVITIES[player.activity];
-  pdf.text(`Activity: ${activity.emoji} ${activity.label}`, 20, startY + 20);
+  const activity = ACTIVITIES[player.activity as keyof typeof ACTIVITIES];
+  pdf.text(`Activity: ${activity?.emoji} ${activity?.label}`, 20, startY + 20);
   
   pdf.text(`Date: ${new Date(payment.paymentDate).toLocaleDateString()}`, 20, startY + 30);
   
-  const paymentMethod = PAYMENT_METHODS[payment.paymentMethod];
-  pdf.text(`Payment Method: ${paymentMethod.label}`, 20, startY + 40);
+  const paymentMethod = PAYMENT_METHODS[payment.paymentMethod as keyof typeof PAYMENT_METHODS];
+  pdf.text(`Payment Method: ${paymentMethod?.label}`, 20, startY + 40);
   
   // Payment breakdown
   pdf.line(20, startY + 55, 190, startY + 55);
@@ -70,8 +70,8 @@ export function generatePlayerProfile(player: Player, payments: Payment[], sessi
   pdf.text(`Player ID: ${player.id}`, 20, startY + 15);
   pdf.text(`Date of Birth: ${new Date(player.dateOfBirth).toLocaleDateString()}`, 20, startY + 30);
   
-  const activity = ACTIVITIES[player.activity];
-  pdf.text(`Activity: ${activity.emoji} ${activity.label}`, 20, startY + 45);
+  const activity = ACTIVITIES[player.activity as keyof typeof ACTIVITIES];
+  pdf.text(`Activity: ${activity?.emoji} ${activity?.label}`, 20, startY + 45);
   
   pdf.text(`Phone: ${player.phoneNumber || 'N/A'}`, 20, startY + 60);
   pdf.text(`Email: ${player.email || 'N/A'}`, 20, startY + 75);

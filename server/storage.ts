@@ -2,6 +2,7 @@ import {
   players, 
   playerDocuments, 
   payments, 
+  paymentHistory,
   sessions,
   type Player, 
   type InsertPlayer,
@@ -9,6 +10,8 @@ import {
   type InsertPlayerDocument,
   type Payment,
   type InsertPayment,
+  type PaymentHistory,
+  type InsertPaymentHistory,
   type Session,
   type InsertSession
 } from "@shared/schema";
@@ -36,6 +39,11 @@ export interface IStorage {
   getPlayerPayments(playerId: string): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: string, payment: Partial<InsertPayment>): Promise<Payment | undefined>;
+  
+  // Payment History
+  getPlayerPaymentHistory(playerId: string): Promise<PaymentHistory[]>;
+  archivePlayerPayments(playerId: string, subscriptionPeriodStart: Date, subscriptionPeriodEnd: Date): Promise<void>;
+  clearPlayerCurrentPayments(playerId: string): Promise<void>;
   
 
   
@@ -432,6 +440,47 @@ export class DatabaseStorage implements IStorage {
     });
 
     return notifications;
+  }
+
+  // Payment History methods
+  async getPlayerPaymentHistory(playerId: string): Promise<PaymentHistory[]> {
+    return await db
+      .select()
+      .from(paymentHistory)
+      .where(eq(paymentHistory.playerId, playerId))
+      .orderBy(desc(paymentHistory.archivedAt));
+  }
+
+  async archivePlayerPayments(playerId: string, subscriptionPeriodStart: Date, subscriptionPeriodEnd: Date): Promise<void> {
+    // Get all current payments for the player
+    const currentPayments = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.playerId, playerId));
+
+    // Archive each payment
+    for (const payment of currentPayments) {
+      await db.insert(paymentHistory).values({
+        playerId: payment.playerId,
+        subscriptionFee: payment.subscriptionFee,
+        amountPaid: payment.amountPaid,
+        remainingBalance: payment.remainingBalance,
+        paymentMethod: payment.paymentMethod,
+        paymentStatus: payment.paymentStatus,
+        paymentDate: payment.paymentDate,
+        description: payment.description,
+        receiptNumber: payment.receiptNumber,
+        subscriptionPeriodStart,
+        subscriptionPeriodEnd,
+        createdAt: payment.createdAt,
+      });
+    }
+  }
+
+  async clearPlayerCurrentPayments(playerId: string): Promise<void> {
+    await db
+      .delete(payments)
+      .where(eq(payments.playerId, playerId));
   }
 }
 

@@ -113,6 +113,24 @@ export const payments = pgTable("payments", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Payment History/Archive table for old payment records
+export const paymentHistory = pgTable("payment_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  playerId: varchar("player_id").notNull().references(() => players.id, { onDelete: 'cascade' }),
+  subscriptionFee: decimal("subscription_fee", { precision: 10, scale: 2 }).notNull(),
+  amountPaid: decimal("amount_paid", { precision: 10, scale: 2 }).notNull(),
+  remainingBalance: decimal("remaining_balance", { precision: 10, scale: 2 }).notNull().default('0'),
+  paymentMethod: paymentMethodEnum("payment_method").notNull(),
+  paymentStatus: paymentStatusEnum("payment_status").notNull().default('completed'),
+  paymentDate: timestamp("payment_date").notNull().defaultNow(),
+  description: text("description"),
+  receiptNumber: text("receipt_number").notNull(),
+  subscriptionPeriodStart: timestamp("subscription_period_start").notNull(),
+  subscriptionPeriodEnd: timestamp("subscription_period_end").notNull(),
+  archivedAt: timestamp("archived_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // Sessions table
 export const sessions = pgTable("sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -133,6 +151,7 @@ export const sessions = pgTable("sessions", {
 export const playersRelations = relations(players, ({ many }) => ({
   documents: many(playerDocuments),
   payments: many(payments),
+  paymentHistory: many(paymentHistory),
   sessions: many(sessions),
 }));
 
@@ -146,6 +165,13 @@ export const playerDocumentsRelations = relations(playerDocuments, ({ one }) => 
 export const paymentsRelations = relations(payments, ({ one }) => ({
   player: one(players, {
     fields: [payments.playerId],
+    references: [players.id],
+  }),
+}));
+
+export const paymentHistoryRelations = relations(paymentHistory, ({ one }) => ({
+  player: one(players, {
+    fields: [paymentHistory.playerId],
     references: [players.id],
   }),
 }));
@@ -182,6 +208,12 @@ export const insertSessionSchema = createInsertSchema(sessions).omit({
   createdAt: true,
 });
 
+export const insertPaymentHistorySchema = createInsertSchema(paymentHistory).omit({
+  id: true,
+  createdAt: true,
+  archivedAt: true,
+});
+
 // Types
 export type Player = typeof players.$inferSelect;
 export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
@@ -191,6 +223,9 @@ export type InsertPlayerDocument = z.infer<typeof insertPlayerDocumentSchema>;
 
 export type Payment = typeof payments.$inferSelect;
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+
+export type PaymentHistory = typeof paymentHistory.$inferSelect;
+export type InsertPaymentHistory = z.infer<typeof insertPaymentHistorySchema>;
 
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;

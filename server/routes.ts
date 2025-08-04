@@ -264,6 +264,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return calculated;
       })();
       
+      // Archive all current payments before renewal
+      const currentSubscriptionStart = currentPlayer.subscriptionDate ? new Date(currentPlayer.subscriptionDate) : new Date();
+      const currentSubscriptionEnd = currentPlayer.subscriptionEndDate ? new Date(currentPlayer.subscriptionEndDate) : new Date();
+      
+      await storage.archivePlayerPayments(id, currentSubscriptionStart, currentSubscriptionEnd);
+      await storage.clearPlayerCurrentPayments(id);
+      
       // Reset player data for renewal
       const renewalData = {
         subscriptionDate: newSubscriptionDate,
@@ -281,57 +288,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update player
       const updatedPlayer = await storage.updatePlayer(id, renewalData);
       
-      // Calculate current subscription balance first
-      const currentSubscriptionFee = parseFloat(currentPlayer.monthlySubscriptionFee || "0");
-      const currentPayments = await storage.getPlayerPayments(id);
-      const totalPaidForCurrent = currentPayments.reduce((sum: number, payment: any) => 
-        sum + parseFloat(payment.amountPaid || "0"), 0);
-      const currentRemainingBalance = Math.max(0, currentSubscriptionFee - totalPaidForCurrent);
-      
-      // Create payment record if amount paid is provided
+      // Create new payment record for the new subscription period if amount paid is provided
       if (amountPaid > 0) {
-        // If there's an outstanding balance from current subscription, pay that first
-        if (currentRemainingBalance > 0) {
-          const amountForCurrentBalance = Math.min(parseFloat(amountPaid), currentRemainingBalance);
-          const amountForNewSubscription = Math.max(0, parseFloat(amountPaid) - currentRemainingBalance);
-          
-          // Create payment for current subscription balance
-          if (amountForCurrentBalance > 0) {
-            const currentBalancePayment = {
-              playerId: id,
-              subscriptionFee: currentPlayer.monthlySubscriptionFee,
-              amountPaid: amountForCurrentBalance.toString(),
-              remainingBalance: Math.max(0, currentRemainingBalance - amountForCurrentBalance).toString(),
-              paymentMethod: paymentMethod,
-              description: "Payment for previous subscription balance",
-            };
-            await storage.createPayment(currentBalancePayment);
-          }
-          
-          // Create payment for new subscription if there's remaining amount
-          if (amountForNewSubscription > 0) {
-            const newSubscriptionPayment = {
-              playerId: id,
-              subscriptionFee: renewalData.monthlySubscriptionFee,
-              amountPaid: amountForNewSubscription.toString(),
-              remainingBalance: (parseFloat(renewalData.monthlySubscriptionFee) - amountForNewSubscription).toString(),
-              paymentMethod: paymentMethod,
-              description: "Payment for new subscription period",
-            };
-            await storage.createPayment(newSubscriptionPayment);
-          }
-        } else {
-          // No outstanding balance, payment goes to new subscription
-          const paymentData = {
-            playerId: id,
-            subscriptionFee: renewalData.monthlySubscriptionFee,
-            amountPaid: amountPaid.toString(),
-            remainingBalance: (parseFloat(renewalData.monthlySubscriptionFee) - parseFloat(amountPaid)).toString(),
-            paymentMethod: paymentMethod,
-            description: "Payment for new subscription period",
-          };
-          await storage.createPayment(paymentData);
-        }
+        const newSubscriptionFee = parseFloat(subscriptionFee) || parseFloat(currentPlayer.monthlySubscriptionFee);
+        const paymentAmount = parseFloat(amountPaid);
+        const remainingBalance = Math.max(0, newSubscriptionFee - paymentAmount);
+        
+        const paymentData = {
+          playerId: id,
+          subscriptionFee: newSubscriptionFee.toString(),
+          amountPaid: paymentAmount.toString(),
+          remainingBalance: remainingBalance.toString(),
+          paymentMethod: paymentMethod,
+          description: description || "Payment for new subscription period",
+        };
+        await storage.createPayment(paymentData);
       }
       
       res.json(updatedPlayer);
@@ -372,6 +343,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching payments:", error);
       res.status(500).json({ message: "Failed to fetch payments" });
+    }
+  });
+
+  app.get("/api/payments/history/:playerId", async (req, res) => {
+    try {
+      const { playerId } = req.params;
+      const paymentHistory = await storage.getPlayerPaymentHistory(playerId);
+      res.json(paymentHistory);
+    } catch (error) {
+      console.error("Error fetching payment history:", error);
+      res.status(500).json({ message: "Failed to fetch payment history" });
     }
   });
 

@@ -8,9 +8,87 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS } from "@/lib/constants";
 import { format } from "date-fns";
-import { User, Calendar, Phone, Mail, Activity, DollarSign, Printer } from "lucide-react";
+import { User, Calendar, Phone, Mail, Activity, DollarSign, Printer, History } from "lucide-react";
+
+// Payment Section Component
+function PaymentSection({ playerId }: { playerId: string | null }) {
+  const { data: currentPayments } = useQuery({
+    queryKey: ["/api/payments", "player", playerId],
+    queryFn: async () => {
+      if (!playerId) return [];
+      const response = await fetch(`/api/payments?playerId=${playerId}`);
+      if (!response.ok) throw new Error('Failed to fetch payments');
+      return response.json();
+    },
+    enabled: !!playerId,
+  });
+
+  const { data: paymentHistory } = useQuery({
+    queryKey: ["/api/payments/history", playerId],
+    queryFn: async () => {
+      if (!playerId) return [];
+      const response = await fetch(`/api/payments/history/${playerId}`);
+      if (!response.ok) throw new Error('Failed to fetch payment history');
+      return response.json();
+    },
+    enabled: !!playerId,
+  });
+
+  return (
+    <div>
+      <h3 className="text-lg font-medium text-gray-900 border-b pb-2 mb-3">Payments</h3>
+      <Tabs defaultValue="current" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="current">Current Period</TabsTrigger>
+          <TabsTrigger value="history">Payment History</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="current" className="space-y-2">
+          {currentPayments && currentPayments.length > 0 ? (
+            currentPayments.map((payment: any) => (
+              <div key={payment.id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                <div>
+                  <span className="text-sm font-medium text-gray-900">${payment.amountPaid}</span>
+                  <p className="text-xs text-gray-500">{format(new Date(payment.paymentDate), 'MMM dd, yyyy')}</p>
+                </div>
+                <Badge variant="outline">{payment.paymentMethod}</Badge>
+              </div>
+            ))
+          ) : (
+            <p className="text-sm text-gray-500 py-4 text-center">No current payments recorded</p>
+          )}
+        </TabsContent>
+        
+        <TabsContent value="history" className="space-y-2">
+          {paymentHistory && paymentHistory.length > 0 ? (
+            paymentHistory.map((payment: any) => (
+              <div key={payment.id} className="flex items-center justify-between p-2 bg-blue-50 rounded">
+                <div>
+                  <span className="text-sm font-medium text-gray-900">${payment.amountPaid}</span>
+                  <p className="text-xs text-gray-500">
+                    {format(new Date(payment.paymentDate), 'MMM dd, yyyy')} 
+                    <span className="ml-2 text-blue-600">
+                      ({format(new Date(payment.subscriptionPeriodStart), 'MMM dd')} - {format(new Date(payment.subscriptionPeriodEnd), 'MMM dd, yyyy')})
+                    </span>
+                  </p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Badge variant="outline">{payment.paymentMethod}</Badge>
+                  <History className="h-3 w-3 text-blue-500" />
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="text-sm text-gray-500 py-4 text-center">No payment history found</p>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
 
 interface ViewPlayerModalProps {
   open: boolean;
@@ -372,25 +450,8 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
             )}
           </div>
 
-          {/* Recent Payments */}
-          <div>
-            <h3 className="text-lg font-medium text-gray-900 border-b pb-2 mb-3">Recent Payments</h3>
-            {playerData.payments && playerData.payments.length > 0 ? (
-              <div className="space-y-2">
-                {playerData.payments.slice(0, 3).map((payment: any) => (
-                  <div key={payment.id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                    <div>
-                      <span className="text-sm font-medium text-gray-900">${payment.amountPaid}</span>
-                      <p className="text-xs text-gray-500">{format(new Date(payment.paymentDate), 'MMM dd, yyyy')}</p>
-                    </div>
-                    <Badge variant="outline">{payment.paymentMethod}</Badge>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-gray-500">No payments recorded</p>
-            )}
-          </div>
+          {/* Payment Section with Current and History */}
+          <PaymentSection playerId={playerId} />
         </div>
 
         {/* Special Notes */}
@@ -405,6 +466,10 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
 
         {/* Action Buttons */}
         <div className="flex justify-end space-x-4 pt-6 border-t border-gray-200 no-print">
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="h-4 w-4 mr-2" />
+            Print
+          </Button>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>
