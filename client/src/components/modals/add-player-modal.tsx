@@ -85,7 +85,7 @@ export default function AddPlayerModal({ open, onOpenChange }: AddPlayerModalPro
       
       // Add form fields
       Object.entries(data).forEach(([key, value]) => {
-        if (value) formData.append(key, value);
+        if (value !== undefined && value !== null) formData.append(key, value);
       });
 
       // Add subscription fee

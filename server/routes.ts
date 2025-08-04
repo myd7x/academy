@@ -135,13 +135,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let renewalDate: Date;
       let subscriptionEndDate: Date;
       
-      if (req.body.subscriptionEndDate) {
+      console.log('Player creation - subscriptionEndDate received:', req.body.subscriptionEndDate);
+      
+      if (req.body.subscriptionEndDate && req.body.subscriptionEndDate.trim() !== '') {
         subscriptionEndDate = new Date(req.body.subscriptionEndDate);
         renewalDate = new Date(req.body.subscriptionEndDate);
+        console.log('Using provided end date:', subscriptionEndDate);
       } else {
         renewalDate = new Date(subscriptionDate);
         renewalDate.setMonth(renewalDate.getMonth() + 1);
         subscriptionEndDate = new Date(renewalDate);
+        console.log('Using calculated end date (1 month from start):', subscriptionEndDate);
       }
 
       // Validate player data
