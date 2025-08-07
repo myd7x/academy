@@ -6,6 +6,15 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
+### August 7, 2025 - Local Database Support Added
+- ✓ Created flexible database configuration supporting both Replit (Neon) and local databases
+- ✓ Added support for local PostgreSQL and MySQL connections
+- ✓ Created comprehensive local setup guide (LOCAL_SETUP.md)
+- ✓ Added .env.example template for easy local configuration
+- ✓ Created setup script for automated local database configuration
+- ✓ Updated database connection logic to auto-detect environment (Replit vs local)
+- ✓ Added detailed troubleshooting guide for common local setup issues
+
 ### August 4, 2025 - Receipt & Payment System Improvements  
 - ✓ Fixed subscription period update in edit player - now properly updates both start and end dates
 - ✓ Removed contact information from receipt footers for cleaner presentation
