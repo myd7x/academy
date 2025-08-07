@@ -105,9 +105,23 @@ PORT=5000
 npm install
 ```
 
+**Important:** If you get "'drizzle-kit' is not recognized" error, you need to install drizzle-kit globally or use npx:
+
+```bash
+# Option 1: Install globally
+npm install -g drizzle-kit
+
+# Option 2: Use npx (recommended)
+npx drizzle-kit push
+```
+
 ### 2. Push Database Schema
 ```bash
+# If drizzle-kit is installed globally:
 npm run db:push
+
+# If using npx:
+npx drizzle-kit push
 ```
 
 ### 3. Start the Application
@@ -121,10 +135,11 @@ The application will be available at `http://localhost:5000`
 
 ### Common Issues:
 
-1. **Connection refused**: Ensure your database server is running
-2. **Authentication failed**: Check username/password in your .env file
-3. **Database doesn't exist**: Create the database manually first
-4. **Port conflicts**: Change the PORT in your .env file
+1. **'drizzle-kit' is not recognized**: Use `npx drizzle-kit push` instead of `npm run db:push`
+2. **Connection refused**: Ensure your database server is running
+3. **Authentication failed**: Check username/password in your .env file
+4. **Database doesn't exist**: Create the database manually first
+5. **Port conflicts**: Change the PORT in your .env file
 
 ### Check Database Connection:
 ```bash
@@ -136,7 +151,7 @@ mysql -h localhost -u academy_user -p academy_crm
 ```
 
 ## Database Schema
-The application will automatically create all necessary tables when you run `npm run db:push`:
+The application will automatically create all necessary tables when you run `npx drizzle-kit push` or `npm run db:push`:
 - players (main player information)
 - player_documents (file uploads)
 - payments (payment records)

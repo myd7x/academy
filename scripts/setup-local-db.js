@@ -35,7 +35,7 @@ PORT=5000
 console.log('📖 Next steps:');
 console.log('1. Edit the .env file with your database credentials');
 console.log('2. Make sure your database server is running');
-console.log('3. Run: npm run db:push');
+console.log('3. Run: npx drizzle-kit push (or npm run db:push if drizzle-kit is installed globally)');
 console.log('4. Run: npm run dev\n');
 
 console.log('📚 For detailed setup instructions, check LOCAL_SETUP.md');

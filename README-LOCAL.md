@@ -15,6 +15,9 @@ node scripts/setup-local-db.js
 # Edit the DATABASE_URL with your credentials
 
 # 4. Push database schema
+# If you get 'drizzle-kit' not recognized error, use:
+npx drizzle-kit push
+# Otherwise use:
 npm run db:push
 
 # 5. Start the application
