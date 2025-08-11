@@ -6,6 +6,17 @@ This is a comprehensive CRM system designed for E1 Sport Champions Academy to ma
 
 ## Recent Changes
 
+### August 11, 2025 - Enhanced Delete Functionality & Document Management
+- ✓ Added delete button for players with comprehensive data cleanup
+- ✓ Enhanced document management with improved error handling and file cleanup
+- ✓ Added proper CASCADE delete constraints in database schema
+- ✓ Implemented automatic file cleanup when deleting players or documents
+- ✓ Enhanced edit player modal with Documents tab for flexible document management
+- ✓ Converted view player modal to tabbed interface (Profile, Documents, Payments)
+- ✓ Added read-only document management for view mode with download capabilities
+- ✓ Improved UI accessibility with proper dialog descriptions
+- ✓ Added comprehensive delete confirmation dialogs for safety
+
 ### August 7, 2025 - Local Database Support Added
 - ✓ Created flexible database configuration supporting both Replit (Neon) and local databases
 - ✓ Added support for local PostgreSQL and MySQL connections

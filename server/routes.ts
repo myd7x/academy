@@ -333,12 +333,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/players/:id", async (req, res) => {
     try {
-      const success = await storage.deletePlayer(req.params.id);
+      const { id } = req.params;
       
-      if (!success) {
+      // First get player to check if exists
+      const player = await storage.getPlayer(id);
+      if (!player) {
         return res.status(404).json({ message: "Player not found" });
       }
+
+      // Get player documents to clean up files
+      const documents = await storage.getPlayerDocuments(id);
       
+      // Delete the player (this should cascade delete related records)
+      const deleted = await storage.deletePlayer(id);
+      
+      if (!deleted) {
+        return res.status(500).json({ message: "Failed to delete player" });
+      }
+
+      // Clean up document files
+      documents.forEach(doc => {
+        try {
+          const filePath = path.join(process.cwd(), 'client/public', doc.filePath);
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        } catch (fileError) {
+          console.warn("Could not delete document file:", fileError);
+        }
+      });
+
       res.json({ message: "Player deleted successfully" });
     } catch (error) {
       console.error("Error deleting player:", error);

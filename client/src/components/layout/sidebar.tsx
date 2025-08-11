@@ -66,7 +66,6 @@ export default function Sidebar() {
           </div>
           <div className="flex-1">
             <p className="text-sm font-medium text-gray-900">Admin User</p>
-            <p className="text-xs text-gray-500">admin@e1sport.com</p>
           </div>
         </div>
       </div>

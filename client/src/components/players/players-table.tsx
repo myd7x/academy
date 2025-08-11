@@ -1,13 +1,25 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { User, Eye, Edit, Printer, Calendar } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { User, Eye, Edit, Printer, Calendar, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS } from "@/lib/constants";
 import { format } from "date-fns";
 import ViewPlayerModal from "@/components/modals/view-player-modal";
 import EditPlayerModal from "@/components/modals/edit-player-modal";
 import AddPaymentModal from "@/components/modals/add-payment-modal";
 import AddAdditionalPaymentModal from "@/components/modals/add-additional-payment-modal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 
 interface PlayersTableProps {
@@ -22,10 +34,43 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showAdditionalPaymentModal, setShowAdditionalPaymentModal] = useState(false);
+  const [deletePlayerId, setDeletePlayerId] = useState<string | null>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
 
   const { data: players, isLoading } = useQuery({
     queryKey: ["/api/players"],
+  });
+
+  const deletePlayerMutation = useMutation({
+    mutationFn: async (playerId: string) => {
+      const response = await fetch(`/api/players/${playerId}`, {
+        method: 'DELETE',
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to delete player');
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      toast({
+        title: "Player deleted successfully",
+        description: "The player and all associated data have been removed.",
+      });
+      setDeletePlayerId(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error deleting player",
+        description: error.message || "Failed to delete player. Please try again.",
+        variant: "destructive",
+      });
+    }
   });
 
   const filteredPlayers = (players as any)?.filter((player: any) => {
@@ -176,6 +221,15 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
                     <Printer className="h-4 w-4 mr-1" />
                     Print
                   </Button>
+                  
+                  <Button 
+                    variant="link" 
+                    className="text-red-600 hover:text-red-700 p-0"
+                    onClick={() => setDeletePlayerId(player.id)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    Delete
+                  </Button>
                 </td>
               </tr>
             );
@@ -210,6 +264,28 @@ export default function PlayersTable({ searchTerm, activityFilter }: PlayersTabl
         playerId={selectedPlayerId || undefined}
         playerName={selectedPlayer?.fullName || undefined}
       />
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deletePlayerId} onOpenChange={() => setDeletePlayerId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Player</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this player? This action will permanently remove the player and all associated data including payments, documents, and session records. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deletePlayerId && deletePlayerMutation.mutate(deletePlayerId)}
+              className="bg-red-600 hover:bg-red-700"
+              disabled={deletePlayerMutation.isPending}
+            >
+              {deletePlayerMutation.isPending ? "Deleting..." : "Delete Player"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
