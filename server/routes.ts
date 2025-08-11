@@ -465,6 +465,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Document Management Routes
+  app.post("/api/players/:playerId/documents", upload.any(), async (req, res) => {
+    try {
+      const { playerId } = req.params;
+      const { documentType } = req.body;
+      const files = req.files as Express.Multer.File[];
+
+      if (!files || files.length === 0) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const file = files[0];
+
+      const document = await storage.createPlayerDocument({
+        playerId,
+        documentType,
+        fileName: file.originalname,
+        filePath: `/uploads/${file.filename}`,
+        fileSize: file.size,
+        mimeType: file.mimetype,
+      });
+
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Error uploading document:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to upload document" });
+    }
+  });
+
+  app.delete("/api/players/documents/:documentId", async (req, res) => {
+    try {
+      const { documentId } = req.params;
+
+      // Get document info before deletion to remove file
+      const document = await storage.getPlayerDocument(documentId);
+      
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      const deleted = await storage.deletePlayerDocument(documentId);
+      
+      if (!deleted) {
+        return res.status(500).json({ message: "Failed to delete document from database" });
+      }
+
+      // Try to delete the physical file
+      try {
+        const filePath = path.join(process.cwd(), 'client/public', document.filePath);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch (fileError) {
+        console.warn("Could not delete physical file:", fileError);
+      }
+
+      res.json({ message: "Document deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+
   // Session routes
   app.get("/api/sessions", async (req, res) => {
     try {

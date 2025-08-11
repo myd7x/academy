@@ -36,6 +36,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { ACTIVITIES } from "@/lib/constants";
 import { RefreshCw, Calendar, CreditCard } from "lucide-react";
+import DocumentManager from "@/components/ui/document-manager";
 
 const editPlayerSchema = z.object({
   fullName: z.string().min(1, "Full name is required"),
@@ -229,8 +230,9 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="edit">Edit Information</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
             <TabsTrigger value="renew">Renew Subscription</TabsTrigger>
           </TabsList>
 
@@ -563,6 +565,37 @@ export default function EditPlayerModal({ open, onOpenChange, player, defaultTab
             </div>
           </form>
         </Form>
+      </TabsContent>
+
+      <TabsContent value="documents" className="space-y-6 mt-6">
+        <div className="space-y-6">
+          <div>
+            <h4 className="text-lg font-medium text-gray-900 mb-4">Player Documents</h4>
+            <p className="text-sm text-gray-600 mb-6">
+              Manage player documents including ID documents, medical forms, and other files.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <DocumentManager
+              playerId={player.id}
+              documents={player.documents || []}
+              documentType="id"
+              documentLabel="ID Document"
+              accept=".png,.jpg,.jpeg,.pdf"
+              maxSize={10 * 1024 * 1024}
+            />
+
+            <DocumentManager
+              playerId={player.id}
+              documents={player.documents || []}
+              documentType="medical_form"
+              documentLabel="Medical Form"
+              accept=".png,.jpg,.jpeg,.pdf"
+              maxSize={10 * 1024 * 1024}
+            />
+          </div>
+        </div>
       </TabsContent>
 
       <TabsContent value="renew" className="space-y-6 mt-6">

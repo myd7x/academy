@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS } from "@/lib/constants";
 import { format } from "date-fns";
 import { User, Calendar, Phone, Mail, Activity, DollarSign, Printer, History } from "lucide-react";
+import DocumentManager from "@/components/ui/document-manager";
 
 // Payment Section Component
 function PaymentSection({ playerId }: { playerId: string | null }) {
@@ -236,14 +237,22 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
           </DialogDescription>
         </DialogHeader>
 
-        <div id="player-details-content">
-          {/* Print Header */}
-          <div className="header hidden print:block text-center border-b-2 border-blue-600 pb-5 mb-8">
-            <div className="academy-logo text-blue-600 text-2xl font-bold">E1 Sport</div>
-            <div className="academy-subtitle text-red-600 text-sm mt-1">Champions Academy</div>
-            <div className="text-lg font-semibold mt-3">Player Profile Report</div>
-            <div className="text-sm text-gray-600 mt-1">Generated on {format(new Date(), 'MMMM dd, yyyy')}</div>
-          </div>
+        <Tabs defaultValue="profile" className="w-full">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="profile">Profile</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
+            <TabsTrigger value="payments">Payments</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="profile" className="mt-6">
+            <div id="player-details-content">
+              {/* Print Header */}
+              <div className="header hidden print:block text-center border-b-2 border-blue-600 pb-5 mb-8">
+                <div className="academy-logo text-blue-600 text-2xl font-bold">E1 Sport</div>
+                <div className="academy-subtitle text-red-600 text-sm mt-1">Champions Academy</div>
+                <div className="text-lg font-semibold mt-3">Player Profile Report</div>
+                <div className="text-sm text-gray-600 mt-1">Generated on {format(new Date(), 'MMMM dd, yyyy')}</div>
+              </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Personal Information */}
@@ -431,38 +440,94 @@ export default function ViewPlayerModal({ open, onOpenChange, playerId }: ViewPl
           </div>
         </div>
 
-        {/* Documents and Payments */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-          {/* Documents */}
-          <div>
-            <h3 className="text-lg font-medium text-gray-900 border-b pb-2 mb-3">Documents</h3>
-            {playerData.documents && playerData.documents.length > 0 ? (
-              <div className="space-y-2">
-                {playerData.documents.map((doc: any) => (
-                  <div key={doc.id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                    <span className="text-sm text-gray-700">{doc.documentType}</span>
-                    <Button variant="link" size="sm">View</Button>
-                  </div>
-                ))}
+              {/* Payment Status Summary - Simplified for Profile Tab */}
+              <div className="mt-6">
+                <h3 className="text-lg font-medium text-gray-900 border-b pb-2 mb-3">Payment Summary</h3>
+                {(() => {
+                  const totalPaid = playerData.payments?.reduce((sum: number, payment: any) => 
+                    sum + parseFloat(payment.amountPaid || 0), 0) || 0;
+                  const subscriptionFee = parseFloat(playerData.monthlySubscriptionFee || 0);
+                  const remainingBalance = subscriptionFee - totalPaid;
+
+                  return (
+                    <div className="bg-blue-50 p-3 rounded-lg">
+                      <div className="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                          <p className="text-sm text-gray-600">Total Paid</p>
+                          <p className="text-lg font-semibold text-green-600">${totalPaid.toFixed(2)}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-gray-600">Subscription Fee</p>
+                          <p className="text-lg font-semibold text-gray-900">${subscriptionFee.toFixed(2)}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-gray-600">Balance</p>
+                          <p className={`text-lg font-semibold ${remainingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                            ${remainingBalance.toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
-            ) : (
-              <p className="text-sm text-gray-500">No documents uploaded</p>
-            )}
-          </div>
 
-          {/* Payment Section with Current and History */}
-          <PaymentSection playerId={playerId} />
-        </div>
+              {/* Special Notes */}
+              {playerData.specialNotes && (
+                <div className="mt-6">
+                  <h3 className="text-lg font-medium text-gray-900 border-b pb-2 mb-3">Special Notes</h3>
+                  <p className="text-sm text-gray-700 bg-yellow-50 p-3 rounded">{playerData.specialNotes}</p>
+                </div>
+              )}
+            </div> {/* End of print content */}
+          </TabsContent>
 
-        {/* Special Notes */}
-        {playerData.specialNotes && (
-          <div className="mt-6">
-            <h3 className="text-lg font-medium text-gray-900 border-b pb-2 mb-3">Special Notes</h3>
-            <p className="text-sm text-gray-700 bg-yellow-50 p-3 rounded">{playerData.specialNotes}</p>
-          </div>
-        )}
+          <TabsContent value="documents" className="mt-6">
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-lg font-medium text-gray-900 mb-4">Player Documents</h3>
+                <p className="text-sm text-gray-600 mb-6">
+                  View and manage player documents including ID documents, medical forms, and other files.
+                </p>
+              </div>
 
-        </div> {/* End of print content */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <DocumentManager
+                  playerId={playerData.id}
+                  documents={playerData.documents || []}
+                  documentType="id"
+                  documentLabel="ID Document"
+                  accept=".png,.jpg,.jpeg,.pdf"
+                  maxSize={10 * 1024 * 1024}
+                  readOnly={true}
+                />
+
+                <DocumentManager
+                  playerId={playerData.id}
+                  documents={playerData.documents || []}
+                  documentType="medical_form"
+                  documentLabel="Medical Form"
+                  accept=".png,.jpg,.jpeg,.pdf"
+                  maxSize={10 * 1024 * 1024}
+                  readOnly={true}
+                />
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="payments" className="mt-6">
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-lg font-medium text-gray-900 mb-4">Payment History</h3>
+                <p className="text-sm text-gray-600 mb-6">
+                  Complete payment records for this player, including current and archived payments.
+                </p>
+              </div>
+              
+              <PaymentSection playerId={playerId} />
+            </div>
+          </TabsContent>
+        </Tabs>
 
         {/* Action Buttons */}
         <div className="flex justify-end space-x-4 pt-6 border-t border-gray-200 no-print">

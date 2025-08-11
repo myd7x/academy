@@ -129,6 +129,11 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(playerDocuments).where(eq(playerDocuments.playerId, playerId));
   }
 
+  async getPlayerDocument(id: string): Promise<PlayerDocument | null> {
+    const [doc] = await db.select().from(playerDocuments).where(eq(playerDocuments.id, id));
+    return doc || null;
+  }
+
   async createPlayerDocument(document: InsertPlayerDocument): Promise<PlayerDocument> {
     const [doc] = await db.insert(playerDocuments).values(document).returning();
     return doc;
