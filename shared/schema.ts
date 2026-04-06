@@ -1,84 +1,68 @@
 import { sql, relations } from "drizzle-orm";
 import { 
-  pgTable, 
+  mysqlTable, 
   text, 
   varchar, 
   timestamp, 
-  integer, 
+  datetime,
+  int as integer, 
   decimal, 
   boolean,
   date,
-  pgEnum
-} from "drizzle-orm/pg-core";
+  mysqlEnum
+} from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Enums
-export const activityEnum = pgEnum('activity', [
-  'karate',
-  'kickboxing', 
-  'football',
-  'swimming',
-  'zumba',
-  'aerobics',
-  'crossfit',
-  'gymnastics',
-  'quran_memorization',
-  'kindergarten'
-]);
+// Enum Values
+export const ACTIVITY_VALUES = [
+  'karate', 'kickboxing', 'football', 'swimming', 'zumba', 'aerobics', 'crossfit', 'gymnastics', 'quran_memorization', 'kindergarten'
+] as const;
 
-export const paymentMethodEnum = pgEnum('payment_method', [
-  'cash',
-  'visa',
-  'bank_transfer'
-]);
+export const PAYMENT_METHOD_VALUES = [
+  'cash', 'visa', 'bank_transfer'
+] as const;
 
-export const paymentStatusEnum = pgEnum('payment_status', [
-  'pending',
-  'completed',
-  'overdue',
-  'cancelled'
-]);
+export const PAYMENT_STATUS_VALUES = [
+  'pending', 'completed', 'overdue', 'cancelled'
+] as const;
 
-export const subscriptionStatusEnum = pgEnum('subscription_status', [
-  'active',
-  'paused',
-  'expired',
-  'renewal_due',
-  'cancelled'
-]);
+export const SUBSCRIPTION_STATUS_VALUES = [
+  'active', 'paused', 'expired', 'renewal_due', 'cancelled'
+] as const;
 
-export const sessionStatusEnum = pgEnum('session_status', [
-  'scheduled',
-  'attended',
-  'missed',
-  'cancelled'
-]);
+export const SESSION_STATUS_VALUES = [
+  'scheduled', 'attended', 'missed', 'cancelled'
+] as const;
 
-export const attendanceStatusEnum = pgEnum('attendance_status', [
-  'present',
-  'absent',
-  'late',
-  'excused'
-]);
+export const ATTENDANCE_STATUS_VALUES = [
+  'present', 'absent', 'late', 'excused'
+] as const;
+
+// Users table for admin authentication
+export const users = mysqlTable("users", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  username: varchar("username", { length: 255 }).notNull().unique(),
+  password: text("password").notNull(), // Hashed password
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
 
 // Players table
-export const players = pgTable("players", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+export const players = mysqlTable("players", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
   fullName: text("full_name").notNull(),
   dateOfBirth: date("date_of_birth").notNull(),
   phoneNumber: text("phone_number"),
   email: text("email"),
-  activity: activityEnum("activity").notNull(),
+  activity: mysqlEnum("activity", ACTIVITY_VALUES).notNull(),
   subscriptionDate: timestamp("subscription_date").notNull().defaultNow(),
-  subscriptionEndDate: timestamp("subscription_end_date"),
-  renewalDate: timestamp("renewal_date").notNull(),
-  subscriptionStatus: subscriptionStatusEnum("subscription_status").notNull().default('active'),
-  pausedDate: timestamp("paused_date"),
+  subscriptionEndDate: datetime("subscription_end_date", { mode: 'date' }),
+  renewalDate: datetime("renewal_date", { mode: 'date' }).notNull(),
+  subscriptionStatus: mysqlEnum("subscription_status", SUBSCRIPTION_STATUS_VALUES).notNull().default('active'),
+  pausedDate: datetime("paused_date", { mode: 'date' }),
   pauseReason: text("pause_reason"),
   totalSessionsAllowed: integer("total_sessions_allowed").notNull().default(8),
   sessionsAttended: integer("sessions_attended").notNull().default(0),
-  // Flexible subscription pricing
   monthlySubscriptionFee: decimal("monthly_subscription_fee", { precision: 10, scale: 2 }).notNull().default('100'),
   discountPercentage: decimal("discount_percentage", { precision: 5, scale: 2 }).default('0'),
   specialNotes: text("special_notes"),
@@ -87,10 +71,10 @@ export const players = pgTable("players", {
 });
 
 // Player documents table
-export const playerDocuments = pgTable("player_documents", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  playerId: varchar("player_id").notNull().references(() => players.id, { onDelete: 'cascade' }),
-  documentType: text("document_type").notNull(), // 'id', 'medical_form', etc.
+export const playerDocuments = mysqlTable("player_documents", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  playerId: varchar("player_id", { length: 36 }).notNull().references(() => players.id, { onDelete: 'cascade' }),
+  documentType: text("document_type").notNull(),
   fileName: text("file_name").notNull(),
   filePath: text("file_path").notNull(),
   fileSize: integer("file_size").notNull(),
@@ -99,49 +83,49 @@ export const playerDocuments = pgTable("player_documents", {
 });
 
 // Payments table
-export const payments = pgTable("payments", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  playerId: varchar("player_id").notNull().references(() => players.id, { onDelete: 'cascade' }),
+export const payments = mysqlTable("payments", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  playerId: varchar("player_id", { length: 36 }).notNull().references(() => players.id, { onDelete: 'cascade' }),
   subscriptionFee: decimal("subscription_fee", { precision: 10, scale: 2 }).notNull(),
   amountPaid: decimal("amount_paid", { precision: 10, scale: 2 }).notNull(),
   remainingBalance: decimal("remaining_balance", { precision: 10, scale: 2 }).notNull().default('0'),
-  paymentMethod: paymentMethodEnum("payment_method").notNull(),
-  paymentStatus: paymentStatusEnum("payment_status").notNull().default('completed'),
+  paymentMethod: mysqlEnum("payment_method", PAYMENT_METHOD_VALUES).notNull(),
+  paymentStatus: mysqlEnum("payment_status", PAYMENT_STATUS_VALUES).notNull().default('completed'),
   paymentDate: timestamp("payment_date").notNull().defaultNow(),
   description: text("description"),
-  receiptNumber: text("receipt_number").notNull(),
+  receiptNumber: text("receipt_number").notNull().default(''),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 // Payment History/Archive table for old payment records
-export const paymentHistory = pgTable("payment_history", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  playerId: varchar("player_id").notNull().references(() => players.id, { onDelete: 'cascade' }),
+export const paymentHistory = mysqlTable("payment_history", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  playerId: varchar("player_id", { length: 36 }).notNull().references(() => players.id, { onDelete: 'cascade' }),
   subscriptionFee: decimal("subscription_fee", { precision: 10, scale: 2 }).notNull(),
   amountPaid: decimal("amount_paid", { precision: 10, scale: 2 }).notNull(),
   remainingBalance: decimal("remaining_balance", { precision: 10, scale: 2 }).notNull().default('0'),
-  paymentMethod: paymentMethodEnum("payment_method").notNull(),
-  paymentStatus: paymentStatusEnum("payment_status").notNull().default('completed'),
+  paymentMethod: mysqlEnum("payment_method", PAYMENT_METHOD_VALUES).notNull(),
+  paymentStatus: mysqlEnum("payment_status", PAYMENT_STATUS_VALUES).notNull().default('completed'),
   paymentDate: timestamp("payment_date").notNull().defaultNow(),
   description: text("description"),
-  receiptNumber: text("receipt_number").notNull(),
-  subscriptionPeriodStart: timestamp("subscription_period_start").notNull(),
-  subscriptionPeriodEnd: timestamp("subscription_period_end").notNull(),
+  receiptNumber: text("receipt_number").notNull().default(''),
+  subscriptionPeriodStart: datetime("subscription_period_start", { mode: 'date' }).notNull(),
+  subscriptionPeriodEnd: datetime("subscription_period_end", { mode: 'date' }).notNull(),
   archivedAt: timestamp("archived_at").notNull().defaultNow(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 // Sessions table
-export const sessions = pgTable("sessions", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  playerId: varchar("player_id").notNull().references(() => players.id, { onDelete: 'cascade' }),
-  sessionDate: timestamp("session_date").notNull(),
-  scheduledStartTime: timestamp("scheduled_start_time").notNull(),
-  scheduledEndTime: timestamp("scheduled_end_time").notNull(),
-  actualStartTime: timestamp("actual_start_time"),
-  actualEndTime: timestamp("actual_end_time"),
-  attendanceStatus: attendanceStatusEnum("attendance_status").notNull().default('present'),
-  sessionStatus: sessionStatusEnum("session_status").notNull().default('scheduled'),
+export const sessions = mysqlTable("sessions", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  playerId: varchar("player_id", { length: 36 }).notNull().references(() => players.id, { onDelete: 'cascade' }),
+  sessionDate: datetime("session_date", { mode: 'date' }).notNull(),
+  scheduledStartTime: datetime("scheduled_start_time", { mode: 'date' }).notNull(),
+  scheduledEndTime: datetime("scheduled_end_time", { mode: 'date' }).notNull(),
+  actualStartTime: datetime("actual_start_time", { mode: 'date' }),
+  actualEndTime: datetime("actual_end_time", { mode: 'date' }),
+  attendanceStatus: mysqlEnum("attendance_status", ATTENDANCE_STATUS_VALUES).notNull().default('present'),
+  sessionStatus: mysqlEnum("session_status", SESSION_STATUS_VALUES).notNull().default('scheduled'),
   instructorName: text("instructor_name"),
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -183,51 +167,46 @@ export const sessionsRelations = relations(sessions, ({ one }) => ({
   }),
 }));
 
-// Insert schemas
+// Types
+export type User = typeof users.$inferSelect;
+export const insertUserSchema = createInsertSchema(users);
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type Player = typeof players.$inferSelect;
 export const insertPlayerSchema = createInsertSchema(players).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
   sessionsAttended: true,
   subscriptionStatus: true,
-});
+} as any);
+export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
 
-export const insertPlayerDocumentSchema = createInsertSchema(playerDocuments).omit({
-  id: true,
-  uploadedAt: true,
-});
+export type PlayerDocument = typeof playerDocuments.$inferSelect;
+export const insertPlayerDocumentSchema = createInsertSchema(playerDocuments);
+export type InsertPlayerDocument = z.infer<typeof insertPlayerDocumentSchema>;
 
+export type Payment = typeof payments.$inferSelect;
 export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,
   createdAt: true,
   receiptNumber: true,
-});
+} as any);
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 
-export const insertSessionSchema = createInsertSchema(sessions).omit({
-  id: true,
-  createdAt: true,
-});
-
+export type PaymentHistory = typeof paymentHistory.$inferSelect;
 export const insertPaymentHistorySchema = createInsertSchema(paymentHistory).omit({
   id: true,
   createdAt: true,
   archivedAt: true,
-});
-
-// Types
-export type Player = typeof players.$inferSelect;
-export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
-
-export type PlayerDocument = typeof playerDocuments.$inferSelect;
-export type InsertPlayerDocument = z.infer<typeof insertPlayerDocumentSchema>;
-
-export type Payment = typeof payments.$inferSelect;
-export type InsertPayment = z.infer<typeof insertPaymentSchema>;
-
-export type PaymentHistory = typeof paymentHistory.$inferSelect;
+} as any);
 export type InsertPaymentHistory = z.infer<typeof insertPaymentHistorySchema>;
 
 export type Session = typeof sessions.$inferSelect;
+export const insertSessionSchema = createInsertSchema(sessions).omit({
+  id: true,
+  createdAt: true,
+} as any);
 export type InsertSession = z.infer<typeof insertSessionSchema>;
 
 // Activity display mapping

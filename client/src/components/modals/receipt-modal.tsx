@@ -14,13 +14,15 @@ interface ReceiptModalProps {
   onOpenChange: (open: boolean) => void;
   player?: Player;
   payment?: Payment;
+  allPayments?: Payment[];
 }
 
 export default function ReceiptModal({ 
   open, 
   onOpenChange, 
   player, 
-  payment 
+  payment,
+  allPayments
 }: ReceiptModalProps) {
   
   const handlePrint = () => {
@@ -29,7 +31,7 @@ export default function ReceiptModal({
 
   const handleDownloadPDF = () => {
     if (player && payment) {
-      const pdf = generateReceipt(player, payment);
+      const pdf = generateReceipt(player, payment, allPayments);
       pdf.save(`receipt-${payment.receiptNumber}.pdf`);
     }
   };
@@ -92,14 +94,38 @@ export default function ReceiptModal({
               <span className="text-sm">${payment.subscriptionFee}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-sm text-gray-600">Amount Paid:</span>
+              <span className="text-sm text-gray-600">Amount Paid (Current):</span>
               <span className="text-sm font-medium text-green-600">${payment.amountPaid}</span>
             </div>
             <div className="flex justify-between border-t border-gray-200 pt-2">
               <span className="text-sm font-medium text-gray-900">Balance Remaining:</span>
-              <span className="text-sm font-bold text-green-600">${payment.remainingBalance}</span>
+              <span className="text-sm font-bold border-b border-gray-300 pb-1 text-green-600">${payment.remainingBalance}</span>
             </div>
           </div>
+          
+          {/* History */}
+          {allPayments && allPayments.length > 0 && (
+            <div className="mt-4 border-t border-gray-200 pt-4">
+              <h3 className="text-sm font-bold text-gray-900 mb-2">Payment History</h3>
+              <div className="space-y-2 max-h-[150px] overflow-y-auto pr-2">
+                {[...allPayments]
+                  .sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())
+                  .slice(0, 10)
+                  .map((p) => (
+                    <div key={p.id} className="flex justify-between text-xs items-center p-2 rounded bg-gray-50 border">
+                      <div>
+                        <span className="font-semibold">{new Date(p.paymentDate).toLocaleDateString()}</span>
+                        <div className="text-gray-500">Receipt: {p.receiptNumber}</div>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-green-600 font-bold">${p.amountPaid}</span>
+                        <div className="text-gray-500">Method: {p.paymentMethod}</div>
+                      </div>
+                    </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Footer */}
           <div className="text-center mt-6 pt-4 border-t border-gray-200">

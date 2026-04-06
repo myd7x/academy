@@ -37,24 +37,24 @@ export default function RecentActivities() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Recent Activities</CardTitle>
+    <Card className="glass border-none bg-white/60">
+      <CardHeader className="border-b border-gray-100/50 pb-4">
+        <CardTitle className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-gray-900 to-gray-600">Recent Activities</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-6">
         <div className="space-y-4">
           {(activities as any)?.slice(0, 5).map((activity: any, index: number) => {
             const { icon: Icon, bgColor } = getActivityIcon(activity.type);
             return (
               <div 
                 key={index}
-                className={`flex items-center space-x-4 p-3 rounded-lg ${
-                  activity.type === 'registration' ? 'bg-green-50' :
-                  activity.type === 'payment' ? 'bg-blue-50' : 'bg-yellow-50'
+                className={`flex items-center space-x-4 p-4 rounded-xl transition-all hover:scale-[1.02] cursor-default border border-transparent hover:border-white/50 hover:shadow-md ${
+                  activity.type === 'registration' ? 'bg-gradient-to-r from-green-50 to-green-100/50' :
+                  activity.type === 'payment' ? 'bg-gradient-to-r from-blue-50 to-blue-100/50' : 'bg-gradient-to-r from-yellow-50 to-yellow-100/50'
                 }`}
               >
-                <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center`}>
-                  <Icon className="h-4 w-4 text-white" />
+                <div className={`w-10 h-10 ${bgColor} rounded-full flex items-center justify-center shadow-sm`}>
+                  <Icon className="h-5 w-5 text-white" />
                 </div>
                 <div className="flex-1">
                   <p className="text-sm font-medium text-gray-900">{activity.description}</p>

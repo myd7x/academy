@@ -7,13 +7,16 @@ import { Receipt, Calendar, Filter } from "lucide-react";
 import { PAYMENT_METHODS, PAYMENT_STATUS_COLORS } from "@/lib/constants";
 import { format, startOfMonth, endOfMonth, parseISO } from "date-fns";
 import ReceiptModal from "@/components/modals/receipt-modal";
+import ViewPlayerModal from "@/components/modals/view-player-modal";
 
 export default function PaymentRecords() {
   const [selectedPlayer, setSelectedPlayer] = useState<string>("all");
   const [selectedMonth, setSelectedMonth] = useState<string>(format(new Date(), 'yyyy-MM'));
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [viewPlayerModalOpen, setViewPlayerModalOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<any>(null);
   const [selectedPlayerData, setSelectedPlayerData] = useState<any>(null);
+  const [selectedPlayerPayments, setSelectedPlayerPayments] = useState<any[]>([]);
   
   const { data: payments, isLoading, refetch } = useQuery({
     queryKey: ["/api/payments", selectedPlayer, selectedMonth],
@@ -44,8 +47,14 @@ export default function PaymentRecords() {
       const response = await fetch(`/api/players/${payment.playerId}`);
       if (response.ok) {
         const playerData = await response.json();
+        
+        // Also fetch the player's payment history to populate the full receipt statement
+        const paymentsResponse = await fetch(`/api/payments?playerId=${payment.playerId}`);
+        const paymentsData = paymentsResponse.ok ? await paymentsResponse.json() : [];
+
         setSelectedPayment(payment);
         setSelectedPlayerData(playerData);
+        setSelectedPlayerPayments(paymentsData);
         setReceiptModalOpen(true);
       }
     } catch (error) {
@@ -157,9 +166,17 @@ export default function PaymentRecords() {
                   {(payments as any)?.slice(0, 20).map((payment: any) => {
                     const method = PAYMENT_METHODS[payment.paymentMethod as keyof typeof PAYMENT_METHODS];
                     return (
-                      <tr key={payment.id}>
+                      <tr key={payment.id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm font-medium text-gray-900">{payment.playerName || payment.fullName || 'Unknown Player'}</div>
+                          <button 
+                            className="text-sm font-medium text-academy-blue hover:text-academy-blue-light hover:underline focus:outline-none text-left"
+                            onClick={() => {
+                              setSelectedPlayer(payment.playerId);
+                              setViewPlayerModalOpen(true);
+                            }}
+                          >
+                            {payment.playerName || payment.fullName || 'Unknown Player'}
+                          </button>
                           <div className="text-sm text-gray-500">{payment.description || 'Subscription payment'}</div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -214,6 +231,14 @@ export default function PaymentRecords() {
         onOpenChange={setReceiptModalOpen}
         player={selectedPlayerData}
         payment={selectedPayment}
+        allPayments={selectedPlayerPayments}
+      />
+      
+      {/* View Player Modal */}
+      <ViewPlayerModal
+        open={viewPlayerModalOpen}
+        onOpenChange={setViewPlayerModalOpen}
+        playerId={selectedPlayer === "all" ? (selectedPayment?.playerId || null) : selectedPlayer}
       />
     </>
   );

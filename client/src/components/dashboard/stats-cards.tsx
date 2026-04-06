@@ -57,15 +57,16 @@ export default function StatsCards() {
       {statItems.map((item, index) => {
         const Icon = item.icon;
         return (
-          <Card key={index} className="border border-gray-200">
-            <CardContent className="p-6">
+          <Card key={index} className="glass hover-scale overflow-hidden relative border-none bg-white/60">
+            <div className={`absolute top-0 right-0 w-24 h-24 -mr-8 -mt-8 rounded-full ${item.iconBg} opacity-20 blur-2xl`}></div>
+            <CardContent className="p-6 relative z-10">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-gray-600">{item.title}</p>
-                  <p className="text-3xl font-bold text-gray-900">{item.value}</p>
+                  <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">{item.title}</p>
+                  <p className="text-4xl font-extrabold text-gray-900 mt-1">{item.value}</p>
                 </div>
-                <div className={`w-12 h-12 ${item.iconBg} rounded-lg flex items-center justify-center`}>
-                  <Icon className={`${item.iconColor} h-6 w-6`} />
+                <div className={`w-14 h-14 ${item.iconBg} rounded-2xl flex items-center justify-center shadow-sm`}>
+                  <Icon className={`${item.iconColor} h-7 w-7`} />
                 </div>
               </div>
             </CardContent>

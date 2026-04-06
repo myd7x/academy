@@ -18,6 +18,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { format } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,7 +59,7 @@ export default function AddAdditionalPaymentModal({
 
   // Fetch player payments to calculate remaining balance
   const { data: playerPayments } = useQuery({
-    queryKey: ["/api/payments"],
+    queryKey: ["/api/payments", "player", playerId],
     queryFn: () => fetch(`/api/payments?playerId=${playerId}`).then(res => res.json()),
     enabled: !!playerId && open,
   });
@@ -158,6 +159,29 @@ export default function AddAdditionalPaymentModal({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* History View */}
+            {playerPayments && (playerPayments as any[]).length > 0 && (
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <h5 className="text-xs font-semibold text-gray-700 uppercase mb-2">Previous Payments</h5>
+                <div className="max-h-32 overflow-y-auto space-y-2 pr-1">
+                  {([...playerPayments as any[]])
+                    .sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())
+                    .map((p: any) => (
+                      <div key={p.id} className="flex justify-between items-center bg-white p-2 rounded border text-xs">
+                        <div>
+                          <div className="font-medium">{format(new Date(p.paymentDate), 'MMM dd, yyyy')}</div>
+                          <div className="text-gray-500">{p.receiptNumber}</div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-bold text-green-600">${p.amountPaid}</div>
+                          <div className="text-gray-500">{PAYMENT_METHODS[p.paymentMethod as keyof typeof PAYMENT_METHODS]?.label || p.paymentMethod}</div>
+                        </div>
+                      </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <FormField
               control={form.control}
               name="amountPaid"

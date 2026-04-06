@@ -4,8 +4,11 @@ import {
   Users, 
   CreditCard, 
   CalendarCheck, 
-  User
+  User,
+  LogOut
 } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: BarChart3 },
@@ -16,6 +19,7 @@ const navigation = [
 
 export default function Sidebar() {
   const [location] = useLocation();
+  const { user, logoutMutation } = useAuth();
 
   return (
     <div className="w-64 bg-white shadow-lg border-r border-gray-200 flex flex-col">
@@ -60,14 +64,23 @@ export default function Sidebar() {
 
       {/* User Profile */}
       <div className="p-4 border-t border-gray-200">
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 mb-4">
           <div className="w-8 h-8 bg-academy-blue rounded-full flex items-center justify-center">
             <User className="h-4 w-4 text-white" />
           </div>
           <div className="flex-1">
-            <p className="text-sm font-medium text-gray-900">Admin User</p>
+            <p className="text-sm font-medium text-gray-900">{user?.username || "Admin"}</p>
           </div>
         </div>
+        <Button 
+          variant="outline" 
+          className="w-full flex items-center justify-center space-x-2"
+          onClick={() => logoutMutation.mutate()}
+          disabled={logoutMutation.isPending}
+        >
+          <LogOut className="h-4 w-4" />
+          <span>Logout</span>
+        </Button>
       </div>
     </div>
   );

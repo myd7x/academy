@@ -1,9 +1,11 @@
+import { nanoid } from "nanoid";
 import { 
   players, 
   playerDocuments, 
   payments, 
   paymentHistory,
   sessions,
+  users,
   type Player, 
   type InsertPlayer,
   type PlayerDocument,
@@ -13,12 +15,19 @@ import {
   type PaymentHistory,
   type InsertPaymentHistory,
   type Session,
-  type InsertSession
+  type InsertSession,
+  type User,
+  type InsertUser
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, sql, and, gte, lte, count } from "drizzle-orm";
 
 export interface IStorage {
+  // Users
+  getUser(id: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+
   // Players
   getPlayer(id: string): Promise<Player | undefined>;
   getPlayerById(id: string): Promise<Player | undefined>;
@@ -44,8 +53,6 @@ export interface IStorage {
   getPlayerPaymentHistory(playerId: string): Promise<PaymentHistory[]>;
   archivePlayerPayments(playerId: string, subscriptionPeriodStart: Date, subscriptionPeriodEnd: Date): Promise<void>;
   clearPlayerCurrentPayments(playerId: string): Promise<void>;
-  
-
   
   // Sessions
   getPlayerSessions(playerId: string): Promise<Session[]>;
@@ -85,6 +92,24 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // User methods
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const id = nanoid();
+    await db.insert(users).values({ ...insertUser, id });
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
   async getPlayer(id: string): Promise<Player | undefined> {
     const [player] = await db.select().from(players).where(eq(players.id, id));
     return player || undefined;
@@ -104,25 +129,28 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createPlayer(insertPlayer: InsertPlayer): Promise<Player> {
-    const [player] = await db.insert(players).values({
+    const id = nanoid();
+    await db.insert(players).values({
       ...insertPlayer,
+      id,
       renewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
-    }).returning();
+    } as any);
+    const [player] = await db.select().from(players).where(eq(players.id, id));
     return player;
   }
 
   async updatePlayer(id: string, playerUpdate: Partial<InsertPlayer>): Promise<Player | undefined> {
-    const [player] = await db
+    await db
       .update(players)
       .set({ ...playerUpdate, updatedAt: new Date() })
-      .where(eq(players.id, id))
-      .returning();
+      .where(eq(players.id, id));
+    const [player] = await db.select().from(players).where(eq(players.id, id));
     return player || undefined;
   }
 
   async deletePlayer(id: string): Promise<boolean> {
     const result = await db.delete(players).where(eq(players.id, id));
-    return (result.rowCount ?? 0) > 0;
+    return (result[0]?.affectedRows ?? 0) > 0;
   }
 
   async getPlayerDocuments(playerId: string): Promise<PlayerDocument[]> {
@@ -135,13 +163,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createPlayerDocument(document: InsertPlayerDocument): Promise<PlayerDocument> {
-    const [doc] = await db.insert(playerDocuments).values(document).returning();
+    const id = nanoid();
+    await db.insert(playerDocuments).values({ ...document, id } as any);
+    const [doc] = await db.select().from(playerDocuments).where(eq(playerDocuments.id, id));
     return doc;
   }
 
   async deletePlayerDocument(id: string): Promise<boolean> {
     const result = await db.delete(playerDocuments).where(eq(playerDocuments.id, id));
-    return (result.rowCount ?? 0) > 0;
+    return (result[0]?.affectedRows ?? 0) > 0;
   }
 
   async getPayment(id: string): Promise<Payment | undefined> {
@@ -176,24 +206,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createPayment(insertPayment: InsertPayment): Promise<Payment> {
+    const id = nanoid();
     const receiptNumber = `E1-${new Date().getFullYear()}-${Date.now()}`;
-    const [payment] = await db.insert(payments).values({
+    await db.insert(payments).values({
       ...insertPayment,
+      id,
       receiptNumber,
-    }).returning();
+    } as any);
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
     return payment;
   }
 
   async updatePayment(id: string, paymentUpdate: Partial<InsertPayment>): Promise<Payment | undefined> {
-    const [payment] = await db
+    await db
       .update(payments)
       .set(paymentUpdate)
-      .where(eq(payments.id, id))
-      .returning();
+      .where(eq(payments.id, id));
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
     return payment || undefined;
   }
-
-
 
   async getPlayerSessions(playerId: string): Promise<Session[]> {
     return await db.select().from(sessions).where(eq(sessions.playerId, playerId)).orderBy(desc(sessions.sessionDate));
@@ -223,10 +254,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSession(session: InsertSession): Promise<Session> {
-    const [sess] = await db.insert(sessions).values(session).returning();
+    const id = nanoid();
+    await db.insert(sessions).values({ ...session, id } as any);
+    const [sess] = await db.select().from(sessions).where(eq(sessions.id, id));
     
     // Update player's sessions attended count if attendance is marked as present
-    if (sess && session.attendanceStatus === 'present') {
+    if (sess && (session as any).attendanceStatus === 'present') {
       await db
         .update(players)
         .set({ 
@@ -240,34 +273,60 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateSession(id: string, sessionUpdate: Partial<InsertSession>): Promise<Session | undefined> {
-    const [session] = await db
+    const [existingSession] = await db.select().from(sessions).where(eq(sessions.id, id));
+    
+    await db
       .update(sessions)
       .set(sessionUpdate)
-      .where(eq(sessions.id, id))
-      .returning();
-    return session || undefined;
+      .where(eq(sessions.id, id));
+      
+    const [selectedSession] = await db.select().from(sessions).where(eq(sessions.id, id));
+
+    if (existingSession && selectedSession) {
+      const oldStatus = existingSession.attendanceStatus;
+      const newStatus = selectedSession.attendanceStatus;
+
+      if (oldStatus !== 'present' && newStatus === 'present') {
+        await db.update(players)
+          .set({ sessionsAttended: sql`${players.sessionsAttended} + 1`, updatedAt: new Date() })
+          .where(eq(players.id, existingSession.playerId));
+      } else if (oldStatus === 'present' && newStatus !== 'present') {
+        await db.update(players)
+          .set({ sessionsAttended: sql`GREATEST(0, ${players.sessionsAttended} - 1)`, updatedAt: new Date() })
+          .where(eq(players.id, existingSession.playerId));
+      }
+    }
+
+    return selectedSession || undefined;
   }
 
   async markAttendance(sessionId: string, attendanceStatus: string, notes?: string): Promise<Session | undefined> {
-    const [session] = await db
+    const [existingSession] = await db.select().from(sessions).where(eq(sessions.id, sessionId));
+
+    await db
       .update(sessions)
       .set({ 
         attendanceStatus: attendanceStatus as any,
         sessionStatus: attendanceStatus === 'present' ? 'attended' : 'missed' as any,
         notes: notes,
       })
-      .where(eq(sessions.id, sessionId))
-      .returning();
+      .where(eq(sessions.id, sessionId));
+      
+    const [session] = await db.select().from(sessions).where(eq(sessions.id, sessionId));
 
-    // Update player's sessions attended count
-    if (session && attendanceStatus === 'present') {
-      await db
-        .update(players)
-        .set({ 
-          sessionsAttended: sql`${players.sessionsAttended} + 1`,
-          updatedAt: new Date()
-        })
-        .where(eq(players.id, session.playerId));
+    if (existingSession && session) {
+      const oldStatus = existingSession.attendanceStatus;
+      const newStatus = session.attendanceStatus;
+
+      if (oldStatus !== 'present' && newStatus === 'present') {
+        await db.update(players)
+          .set({ sessionsAttended: sql`${players.sessionsAttended} + 1`, updatedAt: new Date() })
+          .where(eq(players.id, session.playerId));
+      } else if (oldStatus === 'present' && newStatus !== 'present') {
+        await db.update(players)
+          .set({ sessionsAttended: sql`GREATEST(0, ${players.sessionsAttended} - 1)`, updatedAt: new Date() })
+          .where(eq(players.id, session.playerId));
+      }
     }
 
     return session || undefined;
@@ -328,7 +387,7 @@ export class DatabaseStorage implements IStorage {
       )
       .orderBy(asc(players.renewalDate));
 
-    return upcomingRenewals.map(player => ({
+    return upcomingRenewals.map((player: any) => ({
       ...player,
       sessionsLeft: Math.max(0, player.totalSessionsAllowed - player.sessionsAttended)
     }));
@@ -361,14 +420,14 @@ export class DatabaseStorage implements IStorage {
       .limit(5);
 
     const activities = [
-      ...recentPlayers.map(player => ({
+      ...recentPlayers.map((player: any) => ({
         type: 'registration',
         description: `New player registration: ${player.fullName}`,
         timestamp: player.createdAt,
         playerId: player.id,
         playerName: player.fullName
       })),
-      ...recentPayments.map(payment => ({
+      ...recentPayments.map((payment: any) => ({
         type: 'payment',
         description: `Payment received: $${payment.amountPaid}`,
         timestamp: payment.createdAt,
@@ -465,7 +524,9 @@ export class DatabaseStorage implements IStorage {
 
     // Archive each payment
     for (const payment of currentPayments) {
+      const id = nanoid();
       await db.insert(paymentHistory).values({
+        id,
         playerId: payment.playerId,
         subscriptionFee: payment.subscriptionFee,
         amountPaid: payment.amountPaid,

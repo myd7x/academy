@@ -38,7 +38,22 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  
+  // Authentication middleware for API routes
+  app.use('/api', (req, res, next) => {
+    // Allow authentication endpoints to go through without check
+    const publicPaths = ['/login', '/logout', '/user'];
+    if (publicPaths.includes(req.path)) {
+      return next();
+    }
+    
+    // Check if user is authenticated for all other API routes
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    
+    next();
+  });
+
   // Dashboard routes
   app.get("/api/dashboard/stats", async (req, res) => {
     try {
@@ -147,7 +162,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Validate player data
       const playerData = insertPlayerSchema.parse({
         fullName: req.body.fullName,
-        dateOfBirth: req.body.dateOfBirth,
+        dateOfBirth: new Date(req.body.dateOfBirth),
         phoneNumber: req.body.phoneNumber || null,
         email: req.body.email || null,
         activity: req.body.activity,
@@ -429,6 +444,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const paymentData = insertPaymentSchema.parse(req.body);
       const payment = await storage.createPayment(paymentData);
+      
+      // Setting player to active status because they made a payment
+      await storage.updatePlayer((paymentData as any).playerId, {
+        subscriptionStatus: 'active'
+      });
+
       res.status(201).json(payment);
     } catch (error) {
       console.error("Error creating payment:", error);
@@ -482,6 +503,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const payment = await storage.createPayment(paymentData);
+
+      // Setting player to active status because they made a payment
+      await storage.updatePlayer(playerId, {
+        subscriptionStatus: 'active'
+      });
+
       res.status(201).json(payment);
     } catch (error) {
       console.error("Error creating additional payment:", error);

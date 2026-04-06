@@ -58,18 +58,6 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
     enabled: open,
   });
 
-  // Fetch selected player's payment details
-  const { data: playerPayments } = useQuery({
-    queryKey: ["/api/payments", "player", selectedPlayerId],
-    queryFn: async () => {
-      if (!selectedPlayerId) return [];
-      const response = await fetch(`/api/payments?playerId=${selectedPlayerId}`);
-      if (!response.ok) throw new Error('Failed to fetch payments');
-      return response.json();
-    },
-    enabled: !!selectedPlayerId && open,
-  });
-
   const form = useForm<AddPaymentForm>({
     resolver: zodResolver(addPaymentSchema),
     defaultValues: {
@@ -78,6 +66,20 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
       paymentMethod: "",
       description: "",
     },
+  });
+
+  const watchPlayerId = form.watch("playerId");
+
+  // Fetch selected player's payment details
+  const { data: playerPayments } = useQuery({
+    queryKey: ["/api/payments", "player", watchPlayerId],
+    queryFn: async () => {
+      if (!watchPlayerId) return [];
+      const response = await fetch(`/api/payments?playerId=${watchPlayerId}`);
+      if (!response.ok) throw new Error('Failed to fetch payments');
+      return response.json();
+    },
+    enabled: !!watchPlayerId && open,
   });
 
   const createPaymentMutation = useMutation({
@@ -100,7 +102,7 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
       // Generate receipt number
       const receiptNumber = `RCP-${Date.now()}`;
 
-      return apiRequest("/api/payments", "POST", {
+      return apiRequest("POST", "/api/payments", {
         playerId: data.playerId,
         subscriptionFee: subscriptionFee.toFixed(2),
         amountPaid: data.amountPaid,
@@ -112,6 +114,7 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/recent-activities"] });
       toast({
@@ -135,7 +138,7 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
   };
 
   // Calculate payment summary for selected player
-  const selectedPlayer = (players as any)?.find((p: any) => p.id === form.watch("playerId"));
+  const selectedPlayer = (players as any)?.find((p: any) => p.id === watchPlayerId);
   const totalPaidSoFar = (playerPayments as any)?.reduce((sum: number, payment: any) => sum + parseFloat(payment.amountPaid), 0) || 0;
   const subscriptionFee = selectedPlayer ? parseFloat(selectedPlayer.monthlySubscriptionFee) : 0;
   const remainingBalance = Math.max(0, subscriptionFee - totalPaidSoFar);
@@ -165,8 +168,6 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
                     players={players as any || []}
                     onPlayerSelect={(playerId) => {
                       field.onChange(playerId);
-                      // Trigger payment data refetch when player changes
-                      queryClient.invalidateQueries({ queryKey: ["/api/payments", "player", playerId] });
                     }}
                     selectedPlayerId={field.value}
                   />
@@ -177,24 +178,49 @@ export default function AddPaymentModal({ open, onOpenChange, selectedPlayerId }
 
             {/* Payment Summary */}
             {selectedPlayer && (
-              <div className="bg-gray-50 p-4 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-2">Payment Summary</h4>
-                <div className="space-y-1 text-sm">
-                  <div className="flex justify-between">
-                    <span>Monthly Subscription Fee:</span>
-                    <span className="font-medium">${subscriptionFee.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Total Paid So Far:</span>
-                    <span className="font-medium">${totalPaidSoFar.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between border-t pt-1">
-                    <span>Remaining Balance:</span>
-                    <span className={`font-medium ${remainingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                      ${remainingBalance.toFixed(2)}
-                    </span>
+              <div className="bg-gray-50 p-4 rounded-lg space-y-4">
+                <div>
+                  <h4 className="font-medium text-gray-900 mb-2">Payment Summary</h4>
+                  <div className="space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <span>Monthly Subscription Fee:</span>
+                      <span className="font-medium">${subscriptionFee.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Total Paid So Far:</span>
+                      <span className="font-medium">${totalPaidSoFar.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between border-t pt-1">
+                      <span>Remaining Balance:</span>
+                      <span className={`font-medium ${remainingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                        ${remainingBalance.toFixed(2)}
+                      </span>
+                    </div>
                   </div>
                 </div>
+
+                {/* History View */}
+                {playerPayments && (playerPayments as any[]).length > 0 && (
+                  <div className="border-t border-gray-200 pt-3">
+                    <h5 className="text-xs font-semibold text-gray-700 uppercase mb-2">Previous Payments</h5>
+                    <div className="max-h-32 overflow-y-auto space-y-2 pr-1">
+                      {([...playerPayments as any[]])
+                        .sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())
+                        .map((p: any) => (
+                          <div key={p.id} className="flex justify-between items-center bg-white p-2 rounded border text-xs">
+                            <div>
+                              <div className="font-medium">{format(new Date(p.paymentDate), 'MMM dd, yyyy')}</div>
+                              <div className="text-gray-500">{p.receiptNumber}</div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-bold text-green-600">${p.amountPaid}</div>
+                              <div className="text-gray-500">{PAYMENT_METHODS[p.paymentMethod as keyof typeof PAYMENT_METHODS]?.label || p.paymentMethod}</div>
+                            </div>
+                          </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

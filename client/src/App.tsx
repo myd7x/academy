@@ -11,17 +11,20 @@ import Payments from "@/pages/payments";
 import Sessions from "@/pages/sessions";
 import Activities from "@/pages/activities";
 import Reports from "@/pages/reports";
+import { AuthPage, ProtectedRoute } from "@/pages/auth-page";
+import { AuthProvider } from "@/hooks/use-auth";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/players" component={Players} />
-      <Route path="/payments" component={Payments} />
-      <Route path="/sessions" component={Sessions} />
-      <Route path="/activities" component={Activities} />
-      <Route path="/reports" component={Reports} />
+      <Route path="/auth" component={AuthPage} />
+      <ProtectedRoute path="/" component={Dashboard} />
+      <ProtectedRoute path="/dashboard" component={Dashboard} />
+      <ProtectedRoute path="/players" component={Players} />
+      <ProtectedRoute path="/payments" component={Payments} />
+      <ProtectedRoute path="/sessions" component={Sessions} />
+      <ProtectedRoute path="/activities" component={Activities} />
+      <ProtectedRoute path="/reports" component={Reports} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -30,12 +33,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <AppLayout>
-          <Router />
-        </AppLayout>
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <AppLayout>
+            <Router />
+          </AppLayout>
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

@@ -23,13 +23,13 @@ export default function Dashboard() {
   return (
     <>
       {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200 px-8 py-4">
+      <header className="bg-white/80 backdrop-blur-md shadow-sm border-b border-gray-100 px-8 py-5 sticky top-0 z-10 transition-all">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold text-gray-900">Dashboard</h2>
+          <h2 className="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-academy-blue to-purple-600">Dashboard</h2>
           <div className="flex items-center space-x-4">
             <Button 
               onClick={() => setShowAddPlayer(true)}
-              className="bg-academy-blue hover:bg-academy-blue-light text-white"
+              className="bg-gradient-to-r from-academy-blue to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-md hover:shadow-lg transition-all rounded-full px-6"
             >
               <Plus className="mr-2 h-4 w-4" />
               Add Player
@@ -58,8 +58,8 @@ export default function Dashboard() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-8">
-        <div className="space-y-8">
+      <main className="flex-1 overflow-x-hidden overflow-y-auto gradient-bg p-8">
+        <div className="space-y-8 animate-fade-in max-w-7xl mx-auto">
           <StatsCards />
           
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
