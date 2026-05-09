@@ -88,18 +88,18 @@ export function generateReceipt(player: Player, payment: Payment, allPayments?: 
   pdf.setTextColor(55, 65, 81);
   pdf.text(`Subscription Fee:`, 20, startY + 78);
   pdf.setTextColor(0, 0, 0);
-  pdf.text(`$${payment.subscriptionFee}`, 150, startY + 78);
+  pdf.text(`AED ${payment.subscriptionFee}`, 150, startY + 78);
 
   pdf.setTextColor(55, 65, 81);
   pdf.text(`Amount Paid:`, 20, startY + 88);
   pdf.setTextColor(22, 163, 74); // green
-  pdf.text(`$${payment.amountPaid}`, 150, startY + 88);
+  pdf.text(`AED ${payment.amountPaid}`, 150, startY + 88);
 
   pdf.setTextColor(55, 65, 81);
   pdf.text(`Balance Remaining:`, 20, startY + 98);
   const balance = parseFloat(payment.remainingBalance);
   pdf.setTextColor(balance > 0 ? 220 : 22, balance > 0 ? 38 : 163, balance > 0 ? 38 : 74);
-  pdf.text(`$${payment.remainingBalance}`, 150, startY + 98);
+  pdf.text(`AED ${payment.remainingBalance}`, 150, startY + 98);
 
   pdf.setDrawColor(200, 200, 200);
   pdf.line(20, startY + 108, 190, startY + 108);
@@ -141,8 +141,8 @@ export function generateReceipt(player: Player, payment: Payment, allPayments?: 
       pdf.text(new Date(p.paymentDate).toLocaleDateString(), 20, currentY);
       pdf.text(p.receiptNumber?.slice(0, 18) || 'N/A', 55, currentY);
       pdf.text(pMethod, 105, currentY);
-      pdf.text(`$${p.amountPaid}`, 145, currentY);
-      pdf.text(`$${p.remainingBalance}`, 170, currentY);
+      pdf.text(`AED ${p.amountPaid}`, 145, currentY);
+      pdf.text(`AED ${p.remainingBalance}`, 170, currentY);
     });
 
     currentY += 15;
@@ -226,7 +226,7 @@ export function generatePlayerProfile(player: Player, payments: Payment[], sessi
   pdf.setTextColor(0, 0, 0);
   pdf.text(`Monthly Fee:`, 25, startY + 126);
   pdf.setTextColor(55, 65, 81);
-  pdf.text(`$${player.monthlySubscriptionFee}`, 70, startY + 126);
+  pdf.text(`AED ${player.monthlySubscriptionFee}`, 70, startY + 126);
 
   pdf.setTextColor(0, 0, 0);
   pdf.text(`Sessions:`, 25, startY + 136);
@@ -261,9 +261,9 @@ export function generatePlayerProfile(player: Player, payments: Payment[], sessi
       }
       pdf.setTextColor(0, 0, 0);
       pdf.text(new Date(payment.paymentDate).toLocaleDateString(), 25, pyY);
-      pdf.text(`$${payment.amountPaid}`, 80, pyY);
+      pdf.text(`AED ${payment.amountPaid}`, 80, pyY);
       pdf.text(payment.paymentMethod, 120, pyY);
-      pdf.text(`$${payment.remainingBalance}`, 165, pyY);
+      pdf.text(`AED ${payment.remainingBalance}`, 165, pyY);
     });
   }
 
@@ -323,7 +323,7 @@ export function generateAllPlayersPDF(players: Player[]) {
     pdf.text(activity?.label || player.activity, colX[1], y);
     pdf.text((player.subscriptionStatus || '').replace('_', ' '), colX[2], y);
     pdf.text(`${player.sessionsAttended}/${player.totalSessionsAllowed} (${sessionsLeft} left)`, colX[3], y);
-    pdf.text(`$${player.monthlySubscriptionFee}`, colX[4], y);
+    pdf.text(`AED ${player.monthlySubscriptionFee}`, colX[4], y);
     pdf.text(new Date(player.renewalDate).toLocaleDateString(), colX[5], y);
 
     y += 8;
@@ -333,6 +333,92 @@ export function generateAllPlayersPDF(players: Player[]) {
   pdf.setFontSize(8);
   pdf.setTextColor(150, 150, 150);
   pdf.text(`Total Players: ${players.length}  |  Generated: ${new Date().toLocaleString()}  |  E1 Sport Champions Academy`, 148, 200, { align: 'center' });
+
+  return pdf;
+}
+
+export function generateTrainerReceipt(trainer: any, payment: any, advances: any[]) {
+  const pdf = new jsPDF();
+
+  drawLogoHeader(pdf, 'Trainer Salary Receipt');
+
+  const startY = 48;
+
+  pdf.setFontSize(11);
+  pdf.setTextColor(55, 65, 81);
+  pdf.text(`Receipt ID:`, 20, startY);
+  pdf.setTextColor(0, 0, 0);
+  pdf.setFontSize(11);
+  pdf.text(payment.id.slice(0, 8).toUpperCase(), 60, startY);
+
+  pdf.setTextColor(55, 65, 81);
+  pdf.text(`Trainer:`, 20, startY + 10);
+  pdf.setTextColor(0, 0, 0);
+  pdf.text(trainer.name, 60, startY + 10);
+
+  pdf.setTextColor(55, 65, 81);
+  pdf.text(`Activity:`, 20, startY + 20);
+  pdf.setTextColor(0, 0, 0);
+  const activityLabel = ACTIVITIES[trainer.activity as keyof typeof ACTIVITIES]?.label || trainer.activity;
+  pdf.text(activityLabel, 60, startY + 20);
+
+  pdf.setTextColor(55, 65, 81);
+  pdf.text(`Payment Date:`, 20, startY + 30);
+  pdf.setTextColor(0, 0, 0);
+  pdf.text(new Date(payment.createdAt).toLocaleDateString(), 60, startY + 30);
+  
+  pdf.setTextColor(55, 65, 81);
+  pdf.text(`Salary Period:`, 20, startY + 40);
+  pdf.setTextColor(0, 0, 0);
+  pdf.text(payment.month, 60, startY + 40);
+
+  // Payment breakdown
+  pdf.setDrawColor(200, 200, 200);
+  pdf.line(20, startY + 55, 190, startY + 55);
+
+  pdf.setFontSize(12);
+  pdf.setTextColor(30, 64, 175);
+  pdf.text('Payment Breakdown', 20, startY + 65);
+
+  let currentY = startY + 78;
+  pdf.setFontSize(11);
+  pdf.setTextColor(55, 65, 81);
+  pdf.text(`Paid Amount (Cash):`, 20, currentY);
+  pdf.setTextColor(22, 163, 74); // green
+  pdf.text(`AED ${parseFloat(payment.amount).toLocaleString()}`, 150, currentY);
+
+  // Deducted advances for this payment
+  const deductedAdvances = advances.filter((a: any) => a.salaryPaymentId === payment.id);
+  if (deductedAdvances.length > 0) {
+    currentY += 10;
+    pdf.setTextColor(55, 65, 81);
+    pdf.text(`Deducted Advances:`, 20, currentY);
+    
+    let totalDeducted = 0;
+    deductedAdvances.forEach((adv) => {
+      totalDeducted += parseFloat(adv.amount);
+    });
+    
+    pdf.setTextColor(220, 38, 38); // red
+    pdf.text(`AED ${totalDeducted.toLocaleString()}`, 150, currentY);
+  }
+
+  if (payment.notes) {
+    currentY += 15;
+    pdf.setTextColor(55, 65, 81);
+    pdf.text(`Notes:`, 20, currentY);
+    pdf.setTextColor(0, 0, 0);
+    pdf.text(payment.notes, 40, currentY);
+  }
+
+  currentY += 15;
+  pdf.setDrawColor(200, 200, 200);
+  pdf.line(20, currentY, 190, currentY);
+
+  // Footer
+  pdf.setFontSize(9);
+  pdf.setTextColor(100, 100, 100);
+  pdf.text('Thank you for choosing E1 Sport Champions Academy', 105, currentY + 15, { align: 'center' });
 
   return pdf;
 }

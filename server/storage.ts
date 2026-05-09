@@ -6,6 +6,11 @@ import {
   paymentHistory,
   sessions,
   users,
+  trainers,
+  trainerSalaryPayments,
+  trainerAdvances,
+  trainerBonuses,
+  trainerPayrolls,
   type Player, 
   type InsertPlayer,
   type PlayerDocument,
@@ -17,7 +22,17 @@ import {
   type Session,
   type InsertSession,
   type User,
-  type InsertUser
+  type InsertUser,
+  type Trainer,
+  type InsertTrainer,
+  type TrainerSalaryPayment,
+  type InsertTrainerSalaryPayment,
+  type TrainerAdvance,
+  type InsertTrainerAdvance,
+  type TrainerBonus,
+  type InsertTrainerBonus,
+  type TrainerPayroll,
+  type InsertTrainerPayroll,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, sql, and, gte, lte, count } from "drizzle-orm";
@@ -68,6 +83,51 @@ export interface IStorage {
     pendingPayments: string;
     monthlyRevenue: string;
     playersByActivity: Array<{ activity: string; count: number }>;
+    totalSalaryExpenses: string;
+    totalAdvancesOutstanding: string;
+    totalBonuses: string;
+    outstandingSalaries: string;
+  }>;
+  
+  // Trainer CRUD
+  getTrainers(): Promise<Trainer[]>;
+  getTrainer(id: string): Promise<Trainer | undefined>;
+  createTrainer(trainer: InsertTrainer): Promise<Trainer>;
+  updateTrainer(id: string, trainer: Partial<InsertTrainer>): Promise<Trainer | undefined>;
+  deleteTrainer(id: string): Promise<boolean>;
+
+  // Trainer Salary Payments
+  getTrainerSalaryPayments(trainerId?: string, month?: string): Promise<TrainerSalaryPayment[]>;
+  createTrainerSalaryPayment(
+    payment: InsertTrainerSalaryPayment,
+    advanceIdsToDeduct?: string[]
+  ): Promise<TrainerSalaryPayment>;
+
+  // Trainer Advances
+  getTrainerAdvances(trainerId?: string, status?: string): Promise<TrainerAdvance[]>;
+  createTrainerAdvance(advance: InsertTrainerAdvance): Promise<TrainerAdvance>;
+  repayTrainerAdvance(advanceId: string): Promise<TrainerAdvance | undefined>;
+
+  // Trainer Bonuses
+  getTrainerBonuses(trainerId?: string, month?: string): Promise<TrainerBonus[]>;
+  createTrainerBonus(bonus: InsertTrainerBonus): Promise<TrainerBonus>;
+
+  // Trainer Payroll / Ledger
+  getTrainerPayroll(trainerId: string, month: string): Promise<TrainerPayroll | undefined>;
+  lockTrainerPayroll(trainerId: string, month: string): Promise<TrainerPayroll>;
+
+  getTrainerLedger(trainerId: string, month: string): Promise<{
+    baseSalary: string;
+    carryForward: string;
+    totalBonuses: string;
+    totalPendingAdvances: string;
+    totalPaid: string;
+    netPayable: string;
+    status: "unpaid" | "partial" | "paid" | "over_advanced";
+    isLocked: boolean;
+    advances: TrainerAdvance[];
+    payments: TrainerSalaryPayment[];
+    bonuses: TrainerBonus[];
   }>;
   
   // Reports
@@ -412,12 +472,50 @@ export class DatabaseStorage implements IStorage {
       .from(players)
       .groupBy(players.activity);
 
+    // Trainer salary expenses for current month
+    const currentMonthStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const salaryExpensesResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerSalaryPayments.amount}) AS CHAR), '0')` })
+      .from(trainerSalaryPayments)
+      .where(eq(trainerSalaryPayments.month, currentMonthStr));
+    const totalSalaryExpenses = salaryExpensesResult[0].total || '0';
+
+    // Outstanding (pending) advances
+    const advancesOutstandingResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerAdvances.amount}) AS CHAR), '0')` })
+      .from(trainerAdvances)
+      .where(eq(trainerAdvances.status, 'pending'));
+    const totalAdvancesOutstanding = advancesOutstandingResult[0].total || '0';
+
+    // Total Bonuses for current month
+    const bonusesResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerBonuses.amount}) AS CHAR), '0')` })
+      .from(trainerBonuses)
+      .where(eq(trainerBonuses.month, currentMonthStr));
+    const totalBonuses = bonusesResult[0].total || '0';
+
+    // Outstanding Salaries
+    const trainersList = await this.getTrainers();
+    let outstandingSalariesNum = 0;
+    for (const t of trainersList) {
+      const ledger = await this.getTrainerLedger(t.id, currentMonthStr);
+      const netPay = parseFloat(ledger.netPayable);
+      if (netPay > 0) {
+        outstandingSalariesNum += netPay;
+      }
+    }
+    const outstandingSalaries = outstandingSalariesNum.toFixed(2);
+
     return {
       totalPlayers,
       activeSubscriptions,
       pendingPayments,
       monthlyRevenue,
       playersByActivity: playersByActivityResult,
+      totalSalaryExpenses,
+      totalAdvancesOutstanding,
+      totalBonuses,
+      outstandingSalaries,
     };
   }
 
@@ -603,6 +701,329 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(payments)
       .where(eq(payments.playerId, playerId));
+  }
+
+  // ─── Trainer methods ──────────────────────────────────────────────────────
+
+  async getTrainers(): Promise<Trainer[]> {
+    return await db.select().from(trainers).orderBy(desc(trainers.createdAt));
+  }
+
+  async getTrainer(id: string): Promise<Trainer | undefined> {
+    const [trainer] = await db.select().from(trainers).where(eq(trainers.id, id));
+    return trainer || undefined;
+  }
+
+  async createTrainer(insertTrainer: InsertTrainer): Promise<Trainer> {
+    const id = nanoid();
+    await db.insert(trainers).values({ ...insertTrainer, id } as any);
+    const [trainer] = await db.select().from(trainers).where(eq(trainers.id, id));
+    return trainer;
+  }
+
+  async updateTrainer(id: string, trainerUpdate: Partial<InsertTrainer>): Promise<Trainer | undefined> {
+    await db.update(trainers).set(trainerUpdate as any).where(eq(trainers.id, id));
+    const [trainer] = await db.select().from(trainers).where(eq(trainers.id, id));
+    return trainer || undefined;
+  }
+
+  async deleteTrainer(id: string): Promise<boolean> {
+    const result = await db.delete(trainers).where(eq(trainers.id, id));
+    return (result[0]?.affectedRows ?? 0) > 0;
+  }
+
+  async getTrainerSalaryPayments(trainerId?: string, month?: string): Promise<TrainerSalaryPayment[]> {
+    let query = db.select().from(trainerSalaryPayments).$dynamic();
+    const conditions: any[] = [];
+    if (trainerId) conditions.push(eq(trainerSalaryPayments.trainerId, trainerId));
+    if (month) conditions.push(eq(trainerSalaryPayments.month, month));
+    if (conditions.length > 0) query = query.where(and(...conditions));
+    return await query.orderBy(desc(trainerSalaryPayments.createdAt));
+  }
+
+  async createTrainerSalaryPayment(
+    insertPayment: InsertTrainerSalaryPayment,
+    advanceIdsToDeduct: string[] = []
+  ): Promise<TrainerSalaryPayment> {
+    // Block if month is locked
+    const payroll = await this.getTrainerPayroll(insertPayment.trainerId, insertPayment.month);
+    if (payroll?.isLocked) {
+      throw new Error(`Month ${insertPayment.month} is locked for this trainer.`);
+    }
+
+    // Validate: cash amount must not exceed current net payable
+    // netPayable = BaseSalary + CarryForward + Bonuses - PendingAdvances - CashPayments
+    const ledgerBefore = await this.getTrainerLedger(insertPayment.trainerId, insertPayment.month);
+    const cashAmount = parseFloat(insertPayment.amount);
+
+    if (cashAmount > parseFloat(ledgerBefore.netPayable) + 0.01) {
+      throw new Error("Payment exceeds net payable");
+    }
+
+    // Insert the salary payment — amount = CASH ONLY (never includes advance amounts)
+    const id = nanoid();
+    await db.insert(trainerSalaryPayments).values({ ...insertPayment, id } as any);
+
+    // FIFO advance deduction: process explicitly requested advance IDs first,
+    // then auto-apply remaining oldest pending advances up to the cash amount.
+    // Deducted advances only change their status; they are NOT added to the cash amount.
+    const allPendingAdvances = await db
+      .select()
+      .from(trainerAdvances)
+      .where(and(eq(trainerAdvances.trainerId, insertPayment.trainerId), eq(trainerAdvances.status, 'pending')))
+      .orderBy(asc(trainerAdvances.createdAt));
+
+    // Determine which advances to deduct (explicit list from caller takes priority, then FIFO auto)
+    const toDeduct = advanceIdsToDeduct.length > 0
+      ? allPendingAdvances.filter(a => advanceIdsToDeduct.includes(a.id))
+      : allPendingAdvances; // auto-FIFO: deduct oldest first
+
+    for (const advance of toDeduct) {
+      await db
+        .update(trainerAdvances)
+        .set({
+          status: 'deducted' as any,
+          deductedAt: new Date(),
+          salaryPaymentId: id,
+        })
+        .where(and(eq(trainerAdvances.id, advance.id), eq(trainerAdvances.status, 'pending')));
+    }
+
+    const [payment] = await db.select().from(trainerSalaryPayments).where(eq(trainerSalaryPayments.id, id));
+    return payment;
+  }
+
+  async getTrainerAdvances(trainerId?: string, status?: string): Promise<TrainerAdvance[]> {
+    let query = db.select().from(trainerAdvances).$dynamic();
+    const conditions: any[] = [];
+    if (trainerId) conditions.push(eq(trainerAdvances.trainerId, trainerId));
+    if (status) conditions.push(eq(trainerAdvances.status, status as any));
+    if (conditions.length > 0) query = query.where(and(...conditions));
+    return await query.orderBy(desc(trainerAdvances.createdAt));
+  }
+
+  async createTrainerAdvance(insertAdvance: InsertTrainerAdvance): Promise<TrainerAdvance> {
+    // Block if the CURRENT calendar month is locked for this trainer
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const payroll = await this.getTrainerPayroll(insertAdvance.trainerId, currentMonth);
+    if (payroll?.isLocked) {
+      throw new Error(`Month ${currentMonth} is locked — new advances cannot be created.`);
+    }
+    const id = nanoid();
+    await db.insert(trainerAdvances).values({ ...insertAdvance, id, status: 'pending' } as any);
+    const [advance] = await db.select().from(trainerAdvances).where(eq(trainerAdvances.id, id));
+    return advance;
+  }
+
+  async repayTrainerAdvance(advanceId: string, repaidNote?: string): Promise<TrainerAdvance | undefined> {
+    // NOTE: repay is a cash repayment — completely separate from salary payments.
+    // It immediately removes the advance from NetPayable (status → 'repaid').
+    // Lock does NOT block repaying old advances (per spec: lock only blocks new advances/payments/bonuses).
+    const [existing] = await db
+      .select()
+      .from(trainerAdvances)
+      .where(and(eq(trainerAdvances.id, advanceId), eq(trainerAdvances.status, 'pending')));
+      
+    if (existing) {
+      const repaidAt = new Date();
+      const noteText = repaidNote
+        ? `${repaidNote} (Repaid in Cash ${repaidAt.toLocaleDateString()})`
+        : existing.notes
+          ? `${existing.notes} | Repaid in Cash on ${repaidAt.toLocaleDateString()}`
+          : `Repaid in Cash on ${repaidAt.toLocaleDateString()}`;
+
+      await db
+        .update(trainerAdvances)
+        .set({
+          status: 'repaid' as any,
+          // Store repaid_at timestamp in deductedAt field (no schema change needed)
+          deductedAt: repaidAt,
+          notes: noteText,
+        })
+        .where(eq(trainerAdvances.id, advanceId));
+        
+      const [updated] = await db.select().from(trainerAdvances).where(eq(trainerAdvances.id, advanceId));
+      return updated;
+    }
+    return undefined;
+  }
+
+  async getTrainerBonuses(trainerId?: string, month?: string): Promise<TrainerBonus[]> {
+    let query = db.select().from(trainerBonuses).$dynamic();
+    const conditions: any[] = [];
+    if (trainerId) conditions.push(eq(trainerBonuses.trainerId, trainerId));
+    if (month) conditions.push(eq(trainerBonuses.month, month));
+    if (conditions.length > 0) query = query.where(and(...conditions));
+    return await query.orderBy(desc(trainerBonuses.createdAt));
+  }
+
+  async createTrainerBonus(insertBonus: InsertTrainerBonus): Promise<TrainerBonus> {
+    const payroll = await this.getTrainerPayroll(insertBonus.trainerId, insertBonus.month);
+    if (payroll?.isLocked) {
+      throw new Error(`Month ${insertBonus.month} is locked for this trainer.`);
+    }
+    const id = nanoid();
+    await db.insert(trainerBonuses).values({ ...insertBonus, id } as any);
+    const [bonus] = await db.select().from(trainerBonuses).where(eq(trainerBonuses.id, id));
+    return bonus;
+  }
+
+  async getTrainerPayroll(trainerId: string, month: string): Promise<TrainerPayroll | undefined> {
+    const [payroll] = await db.select().from(trainerPayrolls)
+      .where(and(eq(trainerPayrolls.trainerId, trainerId), eq(trainerPayrolls.month, month)));
+    return payroll || undefined;
+  }
+
+  async lockTrainerPayroll(trainerId: string, month: string): Promise<TrainerPayroll> {
+    const ledger = await this.getTrainerLedger(trainerId, month);
+    const existing = await this.getTrainerPayroll(trainerId, month);
+    
+    if (existing) {
+      await db.update(trainerPayrolls).set({ 
+        isLocked: true,
+        baseSalary: ledger.baseSalary,
+        carryForward: ledger.carryForward,
+        totalBonuses: ledger.totalBonuses,
+        totalAdvances: ledger.totalPendingAdvances,
+        totalPaid: ledger.totalPaid,
+        netPayable: ledger.netPayable,
+        status: ledger.status as any,
+      }).where(eq(trainerPayrolls.id, existing.id));
+      return (await this.getTrainerPayroll(trainerId, month))!;
+    } else {
+      const id = nanoid();
+      await db.insert(trainerPayrolls).values({
+        id,
+        trainerId,
+        month,
+        baseSalary: ledger.baseSalary,
+        carryForward: ledger.carryForward,
+        totalBonuses: ledger.totalBonuses,
+        totalAdvances: ledger.totalPendingAdvances,
+        totalPaid: ledger.totalPaid,
+        netPayable: ledger.netPayable,
+        status: ledger.status as any,
+        isLocked: true,
+      });
+      return (await this.getTrainerPayroll(trainerId, month))!;
+    }
+  }
+
+  // (duplicate definitions removed — see implementations above)
+
+  async getTrainerLedger(trainerId: string, month: string) {
+    const trainer = await this.getTrainer(trainerId);
+    if (!trainer) throw new Error('Trainer not found');
+
+    const baseSalary = parseFloat(trainer.baseSalary);
+    const targetMonth = month;
+
+    // Fetch all historical data for this trainer
+    const allBonuses = await db.select().from(trainerBonuses).where(eq(trainerBonuses.trainerId, trainerId));
+    const allPayments = await db.select().from(trainerSalaryPayments).where(eq(trainerSalaryPayments.trainerId, trainerId));
+    const allAdvances = await db
+      .select()
+      .from(trainerAdvances)
+      .where(eq(trainerAdvances.trainerId, trainerId))
+      .orderBy(asc(trainerAdvances.createdAt)); // oldest first for FIFO reference
+
+    // ── Carry Forward Calculation ────────────────────────────────────────────
+    // For each past month:
+    //   earned   = baseSalary + bonuses
+    //   settled  = cashPaid ONLY (actual cash handed to trainer)
+    //   carry    += earned - settled
+    //
+    // IMPORTANT: Advances are intentionally excluded from CarryForward.
+    // CarryForward represents only "unpaid earnings from previous months".
+    // Advance debt is handled globally via PendingAdvances in the main formula:
+    //   NetPayable = BaseSalary + CarryForward + Bonuses - PendingAdvances - CashPayments
+    // Including advances here would cause double-deduction across months.
+    const pastMonths: string[] = [];
+    const startD = new Date(trainer.createdAt);
+    let currYear = startD.getFullYear();
+    let currMonth = startD.getMonth() + 1;
+
+    const [targetY, targetM] = targetMonth.split('-').map(Number);
+
+    while (currYear < targetY || (currYear === targetY && currMonth < targetM)) {
+      pastMonths.push(`${currYear}-${String(currMonth).padStart(2, '0')}`);
+      currMonth++;
+      if (currMonth > 12) { currMonth = 1; currYear++; }
+    }
+
+    let carryForward = 0;
+    for (const m of pastMonths) {
+      const mBonuses = allBonuses
+        .filter(b => b.month === m)
+        .reduce((s, b) => s + parseFloat(b.amount), 0);
+
+      // Cash paid in that month (cash only — advances never participate here)
+      const mCashPaid = allPayments
+        .filter(p => p.month === m)
+        .reduce((s, p) => s + parseFloat(p.amount), 0);
+
+      // CarryForward = unpaid earnings only. NO advances, no deductions, no repayments.
+      carryForward += (baseSalary + mBonuses) - mCashPaid;
+    }
+
+    // ── Current Month ─────────────────────────────────────────────────────────
+    const currentBonusesList = allBonuses.filter(b => b.month === targetMonth);
+    const totalBonuses = currentBonusesList.reduce((s, b) => s + parseFloat(b.amount), 0);
+
+    const currentPaymentsList = allPayments
+      .filter(p => p.month === targetMonth)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+    // FIX: totalCashPaid = SUM(trainer_salary_payments.amount) for this month ONLY.
+    // amount stored = cash handed to trainer (does NOT include deducted advances).
+    const totalCashPaid = currentPaymentsList.reduce((s, p) => s + parseFloat(p.amount), 0);
+
+    // FIX: pendingAdvances = only advances with status = 'pending' (global pool, all months).
+    // 'deducted' and 'repaid' advances do NOT affect NetPayable.
+    const pendingAdvancesList = allAdvances.filter(a => a.status === 'pending');
+    const totalPendingAdvances = pendingAdvancesList.reduce((s, a) => s + parseFloat(a.amount), 0);
+
+    // ── Net Payable Formula ──────────────────────────────────────────────────
+    // NetPayable = BaseSalary + CarryForward + Bonuses - PendingAdvances - CashPayments
+    // CashPayments = SUM(trainer_salary_payments.amount) for current month
+    // PendingAdvances = only status='pending' advances (global)
+    const netPayable = (baseSalary + carryForward + totalBonuses) - totalPendingAdvances - totalCashPaid;
+
+    // totalPaid exposed to UI = cash paid this month + deducted advances this month (for display)
+    const currentPaymentIds = currentPaymentsList.map(p => p.id);
+    const totalAdvancesDeductedCurrent = allAdvances
+      .filter(a => a.status === 'deducted' && a.salaryPaymentId && currentPaymentIds.includes(a.salaryPaymentId))
+      .reduce((s, a) => s + parseFloat(a.amount), 0);
+    const totalPaid = totalCashPaid + totalAdvancesDeductedCurrent;
+
+    let status: "unpaid" | "partial" | "paid" | "over_advanced" = "unpaid";
+    if (netPayable < -0.01) {
+      status = "over_advanced";
+    } else if (netPayable <= 0.01) {
+      status = "paid";
+    } else if (totalCashPaid > 0 || totalAdvancesDeductedCurrent > 0) {
+      status = "partial";
+    } else {
+      status = "unpaid";
+    }
+
+    const payrollRecord = await this.getTrainerPayroll(trainerId, month);
+    const isLocked = payrollRecord?.isLocked ?? false;
+
+    return {
+      baseSalary: baseSalary.toFixed(2),
+      carryForward: carryForward.toFixed(2),
+      totalBonuses: totalBonuses.toFixed(2),
+      totalPendingAdvances: totalPendingAdvances.toFixed(2),
+      totalPaid: totalPaid.toFixed(2),
+      netPayable: netPayable.toFixed(2),
+      status,
+      isLocked,
+      advances: allAdvances,
+      payments: currentPaymentsList,
+      bonuses: currentBonusesList,
+    };
   }
 }
 

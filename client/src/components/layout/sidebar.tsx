@@ -5,7 +5,8 @@ import {
   CreditCard, 
   CalendarCheck, 
   User,
-  LogOut
+  LogOut,
+  GraduationCap
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ const navigation = [
   { name: "Players", href: "/players", icon: Users },
   { name: "Payments", href: "/payments", icon: CreditCard },
   { name: "Sessions", href: "/sessions", icon: CalendarCheck },
+  { name: "Trainers", href: "/trainers", icon: GraduationCap },
 ];
 
 export default function Sidebar() {

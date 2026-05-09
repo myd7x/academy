@@ -11,6 +11,7 @@ import Payments from "@/pages/payments";
 import Sessions from "@/pages/sessions";
 import Activities from "@/pages/activities";
 import Reports from "@/pages/reports";
+import Trainers from "@/pages/trainers";
 import { AuthPage, ProtectedRoute } from "@/pages/auth-page";
 import { AuthProvider } from "@/hooks/use-auth";
 
@@ -25,6 +26,7 @@ function Router() {
       <ProtectedRoute path="/sessions" component={Sessions} />
       <ProtectedRoute path="/activities" component={Activities} />
       <ProtectedRoute path="/reports" component={Reports} />
+      <ProtectedRoute path="/trainers" component={Trainers} />
       <Route component={NotFound} />
     </Switch>
   );

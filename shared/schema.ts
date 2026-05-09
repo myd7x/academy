@@ -167,6 +167,99 @@ export const sessionsRelations = relations(sessions, ({ one }) => ({
   }),
 }));
 
+// ─── Trainer tables ──────────────────────────────────────────────────────────
+
+export const TRAINER_ADVANCE_STATUS_VALUES = ['pending', 'deducted', 'repaid'] as const;
+
+export const trainers = mysqlTable("trainers", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  name: text("name").notNull(),
+  activity: mysqlEnum("activity", ACTIVITY_VALUES).notNull(),
+  baseSalary: decimal("base_salary", { precision: 10, scale: 2 }).notNull().default('0'),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const trainerSalaryPayments = mysqlTable("trainer_salary_payments", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  trainerId: varchar("trainer_id", { length: 36 }).notNull().references(() => trainers.id, { onDelete: 'cascade' }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  month: varchar("month", { length: 7 }).notNull(), // YYYY-MM
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const trainerAdvances = mysqlTable("trainer_advances", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  trainerId: varchar("trainer_id", { length: 36 }).notNull().references(() => trainers.id, { onDelete: 'cascade' }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  status: mysqlEnum("status", TRAINER_ADVANCE_STATUS_VALUES).notNull().default('pending'),
+  deductedAt: timestamp("deducted_at"),
+  salaryPaymentId: varchar("salary_payment_id", { length: 36 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const trainerBonuses = mysqlTable("trainer_bonuses", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  trainerId: varchar("trainer_id", { length: 36 }).notNull().references(() => trainers.id, { onDelete: 'cascade' }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  month: varchar("month", { length: 7 }).notNull(), // YYYY-MM
+  note: text("note"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const TRAINER_PAYROLL_STATUS_VALUES = ['unpaid', 'partial', 'paid', 'over_advanced'] as const;
+
+export const trainerPayrolls = mysqlTable("trainer_payrolls", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  trainerId: varchar("trainer_id", { length: 36 }).notNull().references(() => trainers.id, { onDelete: 'cascade' }),
+  month: varchar("month", { length: 7 }).notNull(), // YYYY-MM
+  baseSalary: decimal("base_salary", { precision: 10, scale: 2 }).notNull().default('0'),
+  carryForward: decimal("carry_forward", { precision: 10, scale: 2 }).notNull().default('0'),
+  totalBonuses: decimal("total_bonuses", { precision: 10, scale: 2 }).notNull().default('0'),
+  totalAdvances: decimal("total_advances", { precision: 10, scale: 2 }).notNull().default('0'),
+  totalPaid: decimal("total_paid", { precision: 10, scale: 2 }).notNull().default('0'),
+  netPayable: decimal("net_payable", { precision: 10, scale: 2 }).notNull().default('0'),
+  status: mysqlEnum("status", TRAINER_PAYROLL_STATUS_VALUES).notNull().default('unpaid'),
+  isLocked: boolean("is_locked").notNull().default(false),
+});
+
+// Trainer relations
+export const trainersRelations = relations(trainers, ({ many }) => ({
+  salaryPayments: many(trainerSalaryPayments),
+  advances: many(trainerAdvances),
+  bonuses: many(trainerBonuses),
+  payrolls: many(trainerPayrolls),
+}));
+
+export const trainerSalaryPaymentsRelations = relations(trainerSalaryPayments, ({ one }) => ({
+  trainer: one(trainers, {
+    fields: [trainerSalaryPayments.trainerId],
+    references: [trainers.id],
+  }),
+}));
+
+export const trainerAdvancesRelations = relations(trainerAdvances, ({ one }) => ({
+  trainer: one(trainers, {
+    fields: [trainerAdvances.trainerId],
+    references: [trainers.id],
+  }),
+}));
+
+export const trainerBonusesRelations = relations(trainerBonuses, ({ one }) => ({
+  trainer: one(trainers, {
+    fields: [trainerBonuses.trainerId],
+    references: [trainers.id],
+  }),
+}));
+
+export const trainerPayrollsRelations = relations(trainerPayrolls, ({ one }) => ({
+  trainer: one(trainers, {
+    fields: [trainerPayrolls.trainerId],
+    references: [trainers.id],
+  }),
+}));
+
 // Types
 export type User = typeof users.$inferSelect;
 export const insertUserSchema = createInsertSchema(users);
@@ -208,6 +301,27 @@ export const insertSessionSchema = createInsertSchema(sessions).omit({
   createdAt: true,
 } as any);
 export type InsertSession = z.infer<typeof insertSessionSchema>;
+
+// Trainer types
+export type Trainer = typeof trainers.$inferSelect;
+export const insertTrainerSchema = createInsertSchema(trainers).omit({ id: true, createdAt: true } as any);
+export type InsertTrainer = z.infer<typeof insertTrainerSchema>;
+
+export type TrainerSalaryPayment = typeof trainerSalaryPayments.$inferSelect;
+export const insertTrainerSalaryPaymentSchema = createInsertSchema(trainerSalaryPayments).omit({ id: true, createdAt: true } as any);
+export type InsertTrainerSalaryPayment = z.infer<typeof insertTrainerSalaryPaymentSchema>;
+
+export type TrainerAdvance = typeof trainerAdvances.$inferSelect;
+export const insertTrainerAdvanceSchema = createInsertSchema(trainerAdvances).omit({ id: true, createdAt: true, deductedAt: true, salaryPaymentId: true, status: true } as any);
+export type InsertTrainerAdvance = z.infer<typeof insertTrainerAdvanceSchema>;
+
+export type TrainerBonus = typeof trainerBonuses.$inferSelect;
+export const insertTrainerBonusSchema = createInsertSchema(trainerBonuses).omit({ id: true, createdAt: true } as any);
+export type InsertTrainerBonus = z.infer<typeof insertTrainerBonusSchema>;
+
+export type TrainerPayroll = typeof trainerPayrolls.$inferSelect;
+export const insertTrainerPayrollSchema = createInsertSchema(trainerPayrolls).omit({ id: true } as any);
+export type InsertTrainerPayroll = z.infer<typeof insertTrainerPayrollSchema>;
 
 // Activity display mapping
 export const ACTIVITY_DISPLAY = {

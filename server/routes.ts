@@ -718,6 +718,191 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ─── Trainer routes ────────────────────────────────────────────────────────
+
+  app.get("/api/trainers", async (req, res) => {
+    try {
+      const trainerList = await storage.getTrainers();
+      res.json(trainerList);
+    } catch (error) {
+      console.error("Error fetching trainers:", error);
+      res.status(500).json({ message: "Failed to fetch trainers" });
+    }
+  });
+
+  app.post("/api/trainers", async (req, res) => {
+    try {
+      const { name, activity, baseSalary } = req.body;
+      if (!name || !activity || baseSalary === undefined) {
+        return res.status(400).json({ message: "name, activity, and baseSalary are required" });
+      }
+      const trainer = await storage.createTrainer({ name, activity, baseSalary: String(baseSalary) });
+      res.status(201).json(trainer);
+    } catch (error) {
+      console.error("Error creating trainer:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create trainer" });
+    }
+  });
+
+  app.put("/api/trainers/:id", async (req, res) => {
+    try {
+      const update: any = {};
+      if (req.body.name !== undefined) update.name = req.body.name;
+      if (req.body.activity !== undefined) update.activity = req.body.activity;
+      if (req.body.baseSalary !== undefined) update.baseSalary = String(req.body.baseSalary);
+      const trainer = await storage.updateTrainer(req.params.id, update);
+      if (!trainer) return res.status(404).json({ message: "Trainer not found" });
+      res.json(trainer);
+    } catch (error) {
+      console.error("Error updating trainer:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to update trainer" });
+    }
+  });
+
+  app.delete("/api/trainers/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteTrainer(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "Trainer not found" });
+      res.json({ message: "Trainer deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting trainer:", error);
+      res.status(500).json({ message: "Failed to delete trainer" });
+    }
+  });
+
+  // Trainer salary payments
+  app.get("/api/trainers/:id/salary-payments", async (req, res) => {
+    try {
+      const month = req.query.month as string | undefined;
+      const payments = await storage.getTrainerSalaryPayments(req.params.id, month);
+      res.json(payments);
+    } catch (error) {
+      console.error("Error fetching trainer salary payments:", error);
+      res.status(500).json({ message: "Failed to fetch salary payments" });
+    }
+  });
+
+  app.post("/api/trainers/:id/salary-payments", async (req, res) => {
+    try {
+      const { amount, month, notes, advanceIdsToDeduct = [] } = req.body;
+      if (!amount || !month) {
+        return res.status(400).json({ message: "amount and month are required" });
+      }
+      const payment = await storage.createTrainerSalaryPayment(
+        { trainerId: req.params.id, amount: String(amount), month, notes: notes || null },
+        advanceIdsToDeduct
+      );
+      res.status(201).json(payment);
+    } catch (error) {
+      console.error("Error creating salary payment:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create salary payment" });
+    }
+  });
+
+  // Trainer advances
+  app.get("/api/trainers/:id/advances", async (req, res) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const advances = await storage.getTrainerAdvances(req.params.id, status);
+      res.json(advances);
+    } catch (error) {
+      console.error("Error fetching trainer advances:", error);
+      res.status(500).json({ message: "Failed to fetch advances" });
+    }
+  });
+
+  app.post("/api/trainers/:id/advances", async (req, res) => {
+    try {
+      const { amount, notes } = req.body;
+      if (!amount) {
+        return res.status(400).json({ message: "amount is required" });
+      }
+      const advance = await storage.createTrainerAdvance({
+        trainerId: req.params.id,
+        amount: String(amount),
+        notes: notes || null,
+      });
+      res.status(201).json(advance);
+    } catch (error) {
+      console.error("Error creating advance:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create advance" });
+    }
+  });
+
+  app.post("/api/trainers/:id/advances/:advanceId/repay", async (req, res) => {
+    try {
+      // repaid_note is optional — stored alongside timestamp in notes field
+      const { repaid_note } = req.body;
+      const advance = await storage.repayTrainerAdvance(req.params.advanceId, repaid_note);
+      if (!advance) {
+        return res.status(404).json({ message: "Advance not found or not pending" });
+      }
+      res.json(advance);
+    } catch (error) {
+      console.error("Error repaying advance:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to repay advance" });
+    }
+  });
+
+  // Trainer bonuses
+  app.get("/api/trainers/:id/bonuses", async (req, res) => {
+    try {
+      const month = req.query.month as string | undefined;
+      const bonuses = await storage.getTrainerBonuses(req.params.id, month);
+      res.json(bonuses);
+    } catch (error) {
+      console.error("Error fetching trainer bonuses:", error);
+      res.status(500).json({ message: "Failed to fetch bonuses" });
+    }
+  });
+
+  app.post("/api/trainers/:id/bonuses", async (req, res) => {
+    try {
+      const { amount, month, note } = req.body;
+      if (!amount || !month) {
+        return res.status(400).json({ message: "amount and month are required" });
+      }
+      const bonus = await storage.createTrainerBonus({
+        trainerId: req.params.id,
+        amount: String(amount),
+        month,
+        note: note || null,
+      });
+      res.status(201).json(bonus);
+    } catch (error) {
+      console.error("Error creating bonus:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create bonus" });
+    }
+  });
+
+  // Trainer payroll locking
+  app.post("/api/trainers/:id/payrolls/lock", async (req, res) => {
+    try {
+      const { month } = req.body;
+      if (!month) {
+        return res.status(400).json({ message: "month is required" });
+      }
+      const payroll = await storage.lockTrainerPayroll(req.params.id, month);
+      res.status(200).json(payroll);
+    } catch (error) {
+      console.error("Error locking payroll:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to lock payroll" });
+    }
+  });
+
+  // Trainer ledger
+  app.get("/api/trainers/:id/ledger", async (req, res) => {
+    try {
+      const month = (req.query.month as string) || 
+        `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+      const ledger = await storage.getTrainerLedger(req.params.id, month);
+      res.json(ledger);
+    } catch (error) {
+      console.error("Error fetching trainer ledger:", error);
+      res.status(500).json({ message: "Failed to fetch trainer ledger" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

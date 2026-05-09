@@ -153,7 +153,7 @@ export default function AddAdditionalPaymentModal({
           <DialogTitle>Add Additional Payment</DialogTitle>
           <DialogDescription>
             {playerName ? `Make an additional payment for ${playerName}` : "Make an additional payment for the selected player"}
-            {remainingBalance > 0 && ` (Remaining Balance: $${remainingBalance.toFixed(2)})`}
+            {remainingBalance > 0 && ` (Remaining Balance: AED ${remainingBalance.toFixed(2)})`}
           </DialogDescription>
         </DialogHeader>
 
