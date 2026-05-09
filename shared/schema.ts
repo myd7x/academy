@@ -14,6 +14,12 @@ import {
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Payment status as string literals (not MySQL ENUM) to allow ALTER-free migration
+export const PAYMENT_STATUS_ALL = [
+  'pending', 'completed', 'overdue', 'cancelled', 'refunded', 'partially_refunded'
+] as const;
+export type PaymentStatusValue = typeof PAYMENT_STATUS_ALL[number];
+
 // Enum Values
 export const ACTIVITY_VALUES = [
   'karate', 'kickboxing', 'football', 'swimming', 'zumba', 'aerobics', 'crossfit', 'gymnastics', 'quran_memorization', 'kindergarten'
@@ -23,8 +29,9 @@ export const PAYMENT_METHOD_VALUES = [
   'cash', 'visa', 'bank_transfer'
 ] as const;
 
+// Keep legacy constant for backward compat, but status column is now VARCHAR
 export const PAYMENT_STATUS_VALUES = [
-  'pending', 'completed', 'overdue', 'cancelled'
+  'pending', 'completed', 'overdue', 'cancelled', 'refunded', 'partially_refunded'
 ] as const;
 
 export const SUBSCRIPTION_STATUS_VALUES = [
@@ -82,7 +89,7 @@ export const playerDocuments = mysqlTable("player_documents", {
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
 });
 
-// Payments table
+// Payments table — paymentStatus is VARCHAR(30) so we can add new statuses without ALTER TABLE ENUM
 export const payments = mysqlTable("payments", {
   id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
   playerId: varchar("player_id", { length: 36 }).notNull().references(() => players.id, { onDelete: 'cascade' }),
@@ -90,10 +97,24 @@ export const payments = mysqlTable("payments", {
   amountPaid: decimal("amount_paid", { precision: 10, scale: 2 }).notNull(),
   remainingBalance: decimal("remaining_balance", { precision: 10, scale: 2 }).notNull().default('0'),
   paymentMethod: mysqlEnum("payment_method", PAYMENT_METHOD_VALUES).notNull(),
-  paymentStatus: mysqlEnum("payment_status", PAYMENT_STATUS_VALUES).notNull().default('completed'),
+  paymentStatus: varchar("payment_status", { length: 30 }).notNull().default('completed'),
   paymentDate: timestamp("payment_date").notNull().defaultNow(),
   description: text("description"),
   receiptNumber: text("receipt_number").notNull().default(''),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Payment Refunds table — each row is an individual reversal record, never modifies original payment amounts
+export const paymentRefunds = mysqlTable("payment_refunds", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`(UUID())`),
+  paymentId: varchar("payment_id", { length: 36 }).notNull().references(() => payments.id, { onDelete: 'cascade' }),
+  playerId: varchar("player_id", { length: 36 }).notNull().references(() => players.id, { onDelete: 'cascade' }),
+  refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }).notNull(),
+  refundMethod: varchar("refund_method", { length: 30 }).notNull().default('cash'),
+  reason: text("reason"),
+  // refunded_by is always populated server-side from the authenticated session — never from request body
+  refundedBy: varchar("refunded_by", { length: 36 }),
+  refundDate: timestamp("refund_date").notNull().defaultNow(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -105,7 +126,7 @@ export const paymentHistory = mysqlTable("payment_history", {
   amountPaid: decimal("amount_paid", { precision: 10, scale: 2 }).notNull(),
   remainingBalance: decimal("remaining_balance", { precision: 10, scale: 2 }).notNull().default('0'),
   paymentMethod: mysqlEnum("payment_method", PAYMENT_METHOD_VALUES).notNull(),
-  paymentStatus: mysqlEnum("payment_status", PAYMENT_STATUS_VALUES).notNull().default('completed'),
+  paymentStatus: varchar("payment_status", { length: 30 }).notNull().default('completed'),
   paymentDate: timestamp("payment_date").notNull().defaultNow(),
   description: text("description"),
   receiptNumber: text("receipt_number").notNull().default(''),
@@ -136,6 +157,7 @@ export const playersRelations = relations(players, ({ many }) => ({
   documents: many(playerDocuments),
   payments: many(payments),
   paymentHistory: many(paymentHistory),
+  paymentRefunds: many(paymentRefunds),
   sessions: many(sessions),
 }));
 
@@ -146,9 +168,21 @@ export const playerDocumentsRelations = relations(playerDocuments, ({ one }) => 
   }),
 }));
 
-export const paymentsRelations = relations(payments, ({ one }) => ({
+export const paymentsRelations = relations(payments, ({ one, many }) => ({
   player: one(players, {
     fields: [payments.playerId],
+    references: [players.id],
+  }),
+  refunds: many(paymentRefunds),
+}));
+
+export const paymentRefundsRelations = relations(paymentRefunds, ({ one }) => ({
+  payment: one(payments, {
+    fields: [paymentRefunds.paymentId],
+    references: [payments.id],
+  }),
+  player: one(players, {
+    fields: [paymentRefunds.playerId],
     references: [players.id],
   }),
 }));
@@ -286,6 +320,14 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({
   receiptNumber: true,
 } as any);
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+
+export type PaymentRefund = typeof paymentRefunds.$inferSelect;
+export const insertPaymentRefundSchema = createInsertSchema(paymentRefunds).omit({
+  id: true,
+  createdAt: true,
+  refundDate: true,
+} as any);
+export type InsertPaymentRefund = z.infer<typeof insertPaymentRefundSchema>;
 
 export type PaymentHistory = typeof paymentHistory.$inferSelect;
 export const insertPaymentHistorySchema = createInsertSchema(paymentHistory).omit({

@@ -15,6 +15,14 @@ if (!databaseUrl.startsWith('mysql://')) {
   throw new Error("unsupported database type. Please use mysql:// in your DATABASE_URL");
 }
 
-// Local MySQL setup
-const connection = await mysql.createConnection(databaseUrl);
-export const db = drizzle(connection, { schema, mode: 'default' });
+// Use a connection POOL (not a single connection) so that db.transaction() can
+// acquire a dedicated connection per transaction and release it on commit/rollback.
+// A single shared connection cannot safely handle concurrent transactions.
+const pool = mysql.createPool({
+  uri: databaseUrl,
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+});
+
+export const db = drizzle(pool, { schema, mode: 'default' });

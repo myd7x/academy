@@ -3,6 +3,7 @@ import {
   players, 
   playerDocuments, 
   payments, 
+  paymentRefunds,
   paymentHistory,
   sessions,
   users,
@@ -17,6 +18,8 @@ import {
   type InsertPlayerDocument,
   type Payment,
   type InsertPayment,
+  type PaymentRefund,
+  type InsertPaymentRefund,
   type PaymentHistory,
   type InsertPaymentHistory,
   type Session,
@@ -35,7 +38,57 @@ import {
   type InsertTrainerPayroll,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, asc, sql, and, gte, lte, count } from "drizzle-orm";
+import { eq, desc, asc, sql, and, gte, lte, count, sum } from "drizzle-orm";
+
+// ─────────────────────────────────────────────────────────────────
+// Allowed refund methods — any other value is rejected at the storage layer
+export const ALLOWED_REFUND_METHODS = [
+  'cash', 'bank_transfer', 'card_reversal', 'wallet', 'adjustment'
+] as const;
+export type RefundMethod = typeof ALLOWED_REFUND_METHODS[number];
+
+// ─────────────────────────────────────────────────────────────────
+// Structured audit logger — emits JSON to stdout for log aggregation
+type RefundEventType = 
+  | 'REFUND_SUCCESS'
+  | 'REFUND_FAILED_VALIDATION'
+  | 'REFUND_FAILED_OVER_LIMIT'
+  | 'REFUND_FAILED_CANCELLED'
+  | 'REFUND_FAILED_FULLY_REFUNDED'
+  | 'REFUND_FAILED_INVALID_METHOD'
+  | 'REFUND_TRANSACTION_ERROR';
+
+function logRefundEvent(event: RefundEventType, details: {
+  adminId?: string;
+  paymentId: string;
+  playerId?: string;
+  amount?: number;
+  error?: string;
+}) {
+  const entry = {
+    timestamp: new Date().toISOString(),
+    event,
+    ...details,
+  };
+  // Use stderr for error events, stdout for success
+  if (event === 'REFUND_SUCCESS') {
+    process.stdout.write(JSON.stringify(entry) + '\n');
+  } else {
+    process.stderr.write(JSON.stringify(entry) + '\n');
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Safe integer-cent arithmetic for money — avoids JS float precision issues.
+// All DB values are stored as DECIMAL(10,2) strings; convert once to cents,
+// do integer arithmetic, convert back to string with .toFixed(2) for storage.
+function toCents(decimalStr: string | number): number {
+  return Math.round(parseFloat(String(decimalStr)) * 100);
+}
+function fromCents(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
 
 export interface IStorage {
   // Users
@@ -63,6 +116,12 @@ export interface IStorage {
   getPlayerPayments(playerId: string): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: string, payment: Partial<InsertPayment>): Promise<Payment | undefined>;
+
+  // Payment Refunds
+  createPaymentRefund(refund: InsertPaymentRefund, refundedBy?: string): Promise<PaymentRefund>;
+  getPaymentRefunds(paymentId: string): Promise<PaymentRefund[]>;
+  getPlayerRefunds(playerId: string): Promise<PaymentRefund[]>;
+  getRefundSummary(paymentId: string): Promise<{ totalRefunded: number; remainingRefundable: number }>;
   
   // Payment History
   getPlayerPaymentHistory(playerId: string): Promise<PaymentHistory[]>;
@@ -81,12 +140,28 @@ export interface IStorage {
     totalPlayers: number;
     activeSubscriptions: number;
     pendingPayments: string;
-    monthlyRevenue: string;
     playersByActivity: Array<{ activity: string; count: number }>;
-    totalSalaryExpenses: string;
-    totalAdvancesOutstanding: string;
-    totalBonuses: string;
     outstandingSalaries: string;
+    totalAdvancesOutstanding: string;
+    // Cash-flow monthly
+    monthlyIncome: string;
+    monthlyExpenses: string;
+    monthlyProfit: string;
+    // Cash-flow monthly breakdown
+    monthlyPlayerRevenue: string;
+    monthlyAdvanceRepayments: string;
+    monthlyTrainerCashPayments: string;
+    monthlyAdvancesCreated: string;
+    monthlyRefunds: string;
+    // Cash-flow annual
+    annualIncome: string;
+    annualExpenses: string;
+    annualNetProfit: string;
+    annualRefunds: string;
+    // Legacy (keep for backward compat)
+    monthlyRevenue: string;
+    totalSalaryExpenses: string;
+    totalBonuses: string;
   }>;
   
   // Trainer CRUD
@@ -288,6 +363,167 @@ export class DatabaseStorage implements IStorage {
     return payment || undefined;
   }
 
+  // ─── Payment Refund methods ────────────────────────────────────────────────
+
+  async getRefundSummary(paymentId: string): Promise<{ totalRefunded: number; remainingRefundable: number }> {
+    const [payment] = await db.select().from(payments).where(eq(payments.id, paymentId));
+    if (!payment) return { totalRefunded: 0, remainingRefundable: 0 };
+
+    const refunds = await db.select().from(paymentRefunds).where(eq(paymentRefunds.paymentId, paymentId));
+    // Use integer cent arithmetic to avoid floating-point drift
+    const amountPaidCents = toCents(payment.amountPaid);
+    const totalRefundedCents = refunds.reduce((s, r) => s + toCents(r.refundAmount), 0);
+    const remainingCents = Math.max(0, amountPaidCents - totalRefundedCents);
+
+    return {
+      totalRefunded: totalRefundedCents / 100,
+      remainingRefundable: remainingCents / 100,
+    };
+  }
+
+  async createPaymentRefund(
+    insertRefund: InsertPaymentRefund,
+    refundedBy?: string,
+  ): Promise<PaymentRefund> {
+    const paymentId = insertRefund.paymentId;
+
+    // Pre-flight: validate refund method before acquiring any lock
+    const method = (insertRefund.refundMethod ?? 'cash') as string;
+    if (!(ALLOWED_REFUND_METHODS as readonly string[]).includes(method)) {
+      logRefundEvent('REFUND_FAILED_INVALID_METHOD', { paymentId, adminId: refundedBy, amount: parseFloat(String(insertRefund.refundAmount)) });
+      throw new Error(`Invalid refund method '${method}'. Allowed: ${ALLOWED_REFUND_METHODS.join(', ')}`);
+    }
+    if (!insertRefund.reason || insertRefund.reason.trim() === '') {
+      logRefundEvent('REFUND_FAILED_VALIDATION', { paymentId, adminId: refundedBy });
+      throw new Error('Refund reason is required');
+    }
+    const refundAmtCents = toCents(insertRefund.refundAmount);
+    if (refundAmtCents <= 0) {
+      logRefundEvent('REFUND_FAILED_VALIDATION', { paymentId, adminId: refundedBy, amount: refundAmtCents });
+      throw new Error('Refund amount must be greater than zero');
+    }
+
+    // ── All critical work runs inside a DB transaction with row-level lock ──────
+    let createdRefundId: string;
+    try {
+      await db.transaction(async (tx) => {
+        // ── 1. Lock the payment row to prevent concurrent over-refund ─────────────
+        // SELECT ... FOR UPDATE acquires an exclusive row lock that is held
+        // until the transaction commits or rolls back. Any concurrent transaction
+        // attempting to lock the same row will block here until we finish.
+        const [lockedPayment] = await tx.execute(
+          sql`SELECT * FROM payments WHERE id = ${paymentId} FOR UPDATE`
+        ) as any;
+        const payment = (lockedPayment as any[])[0] as any;
+
+        if (!payment) {
+          throw new Error('Payment not found');
+        }
+
+        // ── 2. Validate payment status ───────────────────────────────────────────
+        if (payment.payment_status === 'cancelled') {
+          logRefundEvent('REFUND_FAILED_CANCELLED', { paymentId, adminId: refundedBy, playerId: payment.player_id });
+          throw new Error('Cannot refund a cancelled payment');
+        }
+        if (payment.payment_status === 'refunded') {
+          logRefundEvent('REFUND_FAILED_FULLY_REFUNDED', { paymentId, adminId: refundedBy, playerId: payment.player_id });
+          throw new Error('Payment has already been fully refunded');
+        }
+
+        // ── 3. Calculate remaining refundable using integer cents ────────────────
+        // Read all existing refunds inside the same transaction to prevent
+        // concurrent reads from seeing a stale (pre-refund) total.
+        const existingRefunds = await tx
+          .select({ refundAmount: paymentRefunds.refundAmount })
+          .from(paymentRefunds)
+          .where(eq(paymentRefunds.paymentId, paymentId));
+
+        const amountPaidCents = toCents(payment.amount_paid);
+        const totalAlreadyRefundedCents = existingRefunds.reduce(
+          (s, r) => s + toCents(r.refundAmount),
+          0
+        );
+        const remainingCents = amountPaidCents - totalAlreadyRefundedCents;
+
+        // ── 4. Strict over-refund guard (no float tolerance) ─────────────────
+        if (refundAmtCents > remainingCents) {
+          logRefundEvent('REFUND_FAILED_OVER_LIMIT', {
+            adminId: refundedBy,
+            paymentId,
+            playerId: payment.player_id,
+            amount: refundAmtCents / 100,
+            error: `Remaining refundable: AED ${fromCents(remainingCents)}`,
+          });
+          throw new Error(
+            `Refund AED ${fromCents(refundAmtCents)} exceeds remaining refundable AED ${fromCents(remainingCents)}`
+          );
+        }
+
+        // ── 5. Insert refund record ────────────────────────────────────────────────
+        createdRefundId = nanoid();
+        await tx.insert(paymentRefunds).values({
+          id: createdRefundId,
+          paymentId,
+          playerId: payment.player_id,          // always from payment row, never from request
+          refundAmount: fromCents(refundAmtCents), // stored as DECIMAL-safe string
+          refundMethod: method,
+          reason: insertRefund.reason!.trim(),
+          refundedBy: refundedBy ?? null,
+        } as any);
+
+        // ── 6. Recalculate and update payment status ────────────────────────────
+        const newTotalCents = totalAlreadyRefundedCents + refundAmtCents;
+        let newStatus: string;
+        if (newTotalCents >= amountPaidCents) {
+          newStatus = 'refunded';
+        } else if (newTotalCents > 0) {
+          newStatus = 'partially_refunded';
+        } else {
+          newStatus = 'completed';
+        }
+
+        await tx
+          .update(payments)
+          .set({ paymentStatus: newStatus } as any)
+          .where(eq(payments.id, paymentId));
+
+        // Audit success inside transaction scope (will still log even if outer try catches)
+        logRefundEvent('REFUND_SUCCESS', {
+          adminId: refundedBy,
+          paymentId,
+          playerId: payment.player_id,
+          amount: refundAmtCents / 100,
+        });
+      }); // ── transaction auto-commits here, or auto-rolls back on throw ────────
+    } catch (err) {
+      // If it wasn't already logged (e.g. unexpected DB error), log it now
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.includes('Cannot refund') && !msg.includes('Refund') && !msg.includes('Payment not found')) {
+        logRefundEvent('REFUND_TRANSACTION_ERROR', { paymentId, adminId: refundedBy, error: msg });
+      }
+      throw err; // re-throw so the route handler returns the correct HTTP error
+    }
+
+    const [refund] = await db.select().from(paymentRefunds).where(eq(paymentRefunds.id, createdRefundId!));
+    return refund;
+  }
+
+  async getPaymentRefunds(paymentId: string): Promise<PaymentRefund[]> {
+    return await db
+      .select()
+      .from(paymentRefunds)
+      .where(eq(paymentRefunds.paymentId, paymentId))
+      .orderBy(desc(paymentRefunds.createdAt));
+  }
+
+  async getPlayerRefunds(playerId: string): Promise<PaymentRefund[]> {
+    return await db
+      .select()
+      .from(paymentRefunds)
+      .where(eq(paymentRefunds.playerId, playerId))
+      .orderBy(desc(paymentRefunds.createdAt));
+  }
+
   async getPlayerSessions(playerId: string): Promise<Session[]> {
     return await db.select().from(sessions).where(eq(sessions.playerId, playerId)).orderBy(desc(sessions.sessionDate));
   }
@@ -439,6 +675,16 @@ export class DatabaseStorage implements IStorage {
     // Auto-update subscription statuses before computing stats
     await this.updateExpiredSubscriptions();
 
+    // ── Date Boundaries ──────────────────────────────────────────────────────
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth(); // 0-indexed
+    const currentMonthStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+    const monthStart = new Date(currentYear, currentMonth, 1);
+    const monthEnd = new Date(currentYear, currentMonth + 1, 1);   // exclusive upper bound
+    const yearStart = new Date(currentYear, 0, 1);
+
+    // ── Player Counts ────────────────────────────────────────────────────────
     const totalPlayersResult = await db.select({ count: count() }).from(players);
     const totalPlayers = totalPlayersResult[0].count;
 
@@ -448,61 +694,147 @@ export class DatabaseStorage implements IStorage {
       .where(eq(players.subscriptionStatus, 'active'));
     const activeSubscriptions = activeSubscriptionsResult[0].count;
 
+    // ── Pending Player Payments (outstanding debt) ────────────────────────────
     const pendingPaymentsResult = await db
-      .select({ 
-        total: sql<string>`COALESCE(CAST(SUM(${payments.remainingBalance}) AS CHAR), '0')`
-      })
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${payments.remainingBalance}) AS CHAR), '0')` })
       .from(payments)
       .where(sql`${payments.remainingBalance} > 0`);
     const pendingPayments = pendingPaymentsResult[0].total || '0';
 
-    const monthlyRevenueResult = await db
-      .select({ 
-        total: sql<string>`COALESCE(CAST(SUM(${payments.amountPaid}) AS CHAR), '0')`
-      })
-      .from(payments)
-      .where(gte(payments.paymentDate, new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-    const monthlyRevenue = monthlyRevenueResult[0].total || '0';
-
+    // ── Player Activity Breakdown ─────────────────────────────────────────────
     const playersByActivityResult = await db
-      .select({
-        activity: players.activity,
-        count: count()
-      })
+      .select({ activity: players.activity, count: count() })
       .from(players)
       .groupBy(players.activity);
 
-    // Trainer salary expenses for current month
-    const currentMonthStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
-    const salaryExpensesResult = await db
+    // ── CASH FLOW: INCOME ─────────────────────────────────────────────────────
+    // Income = real cash entering the academy.
+    // Sources: (1) player subscription payments  (2) advance repayments by trainers
+    // Excluded: CarryForward, NetPayable, PendingAdvances — these are ledger states, not cash.
+
+    // (1) Monthly player payments (gross)
+    const monthlyPlayerRevenueResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${payments.amountPaid}) AS CHAR), '0')` })
+      .from(payments)
+      .where(and(gte(payments.paymentDate, monthStart), lte(payments.paymentDate, monthEnd)));
+    const monthlyPlayerRevenue = monthlyPlayerRevenueResult[0].total || '0';
+
+    // (2) Monthly advance repayments (advances the trainer paid BACK in cash this month)
+    //     Status = 'repaid', deductedAt is used as the repayment timestamp
+    const monthlyAdvanceRepaymentsResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerAdvances.amount}) AS CHAR), '0')` })
+      .from(trainerAdvances)
+      .where(and(
+        eq(trainerAdvances.status, 'repaid'),
+        gte(trainerAdvances.deductedAt, monthStart),
+        lte(trainerAdvances.deductedAt, monthEnd)
+      ));
+    const monthlyAdvanceRepayments = monthlyAdvanceRepaymentsResult[0].total || '0';
+
+    // (3) Monthly refunds issued — these reduce net income (cash left the academy)
+    const monthlyRefundsResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${paymentRefunds.refundAmount}) AS CHAR), '0')` })
+      .from(paymentRefunds)
+      .where(and(gte(paymentRefunds.refundDate, monthStart), lte(paymentRefunds.refundDate, monthEnd)));
+    const monthlyRefunds = monthlyRefundsResult[0].total || '0';
+
+    const monthlyIncomeNum =
+      parseFloat(monthlyPlayerRevenue) +
+      parseFloat(monthlyAdvanceRepayments) -
+      parseFloat(monthlyRefunds);  // refunds reduce net income
+    const monthlyIncome = monthlyIncomeNum.toFixed(2);
+
+    // ── CASH FLOW: EXPENSES ───────────────────────────────────────────────────
+    // Expenses = real cash leaving the academy.
+    // Sources: (1) trainer cash salary payments  (2) advances created this month
+    // Excluded: deducted advances (status-only change, no new cash), CarryForward, NetPayable.
+
+    // (1) Monthly trainer cash payments (amount = cash only, per our payroll logic)
+    const monthlyTrainerCashResult = await db
       .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerSalaryPayments.amount}) AS CHAR), '0')` })
       .from(trainerSalaryPayments)
       .where(eq(trainerSalaryPayments.month, currentMonthStr));
-    const totalSalaryExpenses = salaryExpensesResult[0].total || '0';
+    const monthlyTrainerCashPayments = monthlyTrainerCashResult[0].total || '0';
 
-    // Outstanding (pending) advances
+    // (2) Advances CREATED this month — cash left the academy when the advance was issued
+    //     Counted regardless of current status (pending/deducted/repaid already accounted for)
+    const monthlyAdvancesCreatedResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerAdvances.amount}) AS CHAR), '0')` })
+      .from(trainerAdvances)
+      .where(and(
+        gte(trainerAdvances.createdAt, monthStart),
+        lte(trainerAdvances.createdAt, monthEnd)
+      ));
+    const monthlyAdvancesCreated = monthlyAdvancesCreatedResult[0].total || '0';
+
+    const monthlyExpensesNum = parseFloat(monthlyTrainerCashPayments) + parseFloat(monthlyAdvancesCreated);
+    const monthlyExpenses = monthlyExpensesNum.toFixed(2);
+
+    // Monthly Profit
+    const monthlyProfit = (monthlyIncomeNum - monthlyExpensesNum).toFixed(2);
+
+    // ── ANNUAL CASH FLOW ──────────────────────────────────────────────────────
+    // Annual Income: player payments YTD + advance repayments YTD - refunds YTD
+    const annualPlayerRevenueResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${payments.amountPaid}) AS CHAR), '0')` })
+      .from(payments)
+      .where(gte(payments.paymentDate, yearStart));
+    const annualPlayerRevenue = parseFloat(annualPlayerRevenueResult[0].total || '0');
+
+    const annualAdvanceRepaymentsResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerAdvances.amount}) AS CHAR), '0')` })
+      .from(trainerAdvances)
+      .where(and(
+        eq(trainerAdvances.status, 'repaid'),
+        gte(trainerAdvances.deductedAt, yearStart)
+      ));
+    const annualAdvanceRepayments = parseFloat(annualAdvanceRepaymentsResult[0].total || '0');
+
+    // Annual refunds YTD
+    const annualRefundsResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${paymentRefunds.refundAmount}) AS CHAR), '0')` })
+      .from(paymentRefunds)
+      .where(gte(paymentRefunds.refundDate, yearStart));
+    const annualRefunds = parseFloat(annualRefundsResult[0].total || '0');
+
+    const annualIncomeNum = annualPlayerRevenue + annualAdvanceRepayments - annualRefunds;
+
+    // Annual Expenses: trainer cash payments YTD + advances created YTD
+    const annualTrainerCashResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerSalaryPayments.amount}) AS CHAR), '0')` })
+      .from(trainerSalaryPayments)
+      .where(sql`${trainerSalaryPayments.month} LIKE ${currentYear + '-%'}`);
+    const annualTrainerCash = parseFloat(annualTrainerCashResult[0].total || '0');
+
+    const annualAdvancesCreatedResult = await db
+      .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerAdvances.amount}) AS CHAR), '0')` })
+      .from(trainerAdvances)
+      .where(gte(trainerAdvances.createdAt, yearStart));
+    const annualAdvancesCreated = parseFloat(annualAdvancesCreatedResult[0].total || '0');
+    const annualExpensesNum = annualTrainerCash + annualAdvancesCreated;
+
+    // ── LEDGER STATES (not cash flow) ─────────────────────────────────────────
+    // Outstanding (pending) advances — a liability, not an expense
     const advancesOutstandingResult = await db
       .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerAdvances.amount}) AS CHAR), '0')` })
       .from(trainerAdvances)
       .where(eq(trainerAdvances.status, 'pending'));
     const totalAdvancesOutstanding = advancesOutstandingResult[0].total || '0';
 
-    // Total Bonuses for current month
+    // Total Bonuses for current month (for display reference)
     const bonusesResult = await db
       .select({ total: sql<string>`COALESCE(CAST(SUM(${trainerBonuses.amount}) AS CHAR), '0')` })
       .from(trainerBonuses)
       .where(eq(trainerBonuses.month, currentMonthStr));
     const totalBonuses = bonusesResult[0].total || '0';
 
-    // Outstanding Salaries
+    // Outstanding Salaries = sum of positive NetPayable across all trainers this month
     const trainersList = await this.getTrainers();
     let outstandingSalariesNum = 0;
     for (const t of trainersList) {
       const ledger = await this.getTrainerLedger(t.id, currentMonthStr);
       const netPay = parseFloat(ledger.netPayable);
-      if (netPay > 0) {
-        outstandingSalariesNum += netPay;
-      }
+      if (netPay > 0) outstandingSalariesNum += netPay;
     }
     const outstandingSalaries = outstandingSalariesNum.toFixed(2);
 
@@ -510,12 +842,28 @@ export class DatabaseStorage implements IStorage {
       totalPlayers,
       activeSubscriptions,
       pendingPayments,
-      monthlyRevenue,
       playersByActivity: playersByActivityResult,
-      totalSalaryExpenses,
-      totalAdvancesOutstanding,
-      totalBonuses,
       outstandingSalaries,
+      totalAdvancesOutstanding,
+      // Cash-flow monthly
+      monthlyIncome,
+      monthlyExpenses,
+      monthlyProfit,
+      // Monthly breakdown (for tooltip / drill-down)
+      monthlyPlayerRevenue,
+      monthlyAdvanceRepayments,
+      monthlyTrainerCashPayments,
+      monthlyAdvancesCreated,
+      monthlyRefunds,
+      // Cash-flow annual
+      annualIncome: annualIncomeNum.toFixed(2),
+      annualExpenses: annualExpensesNum.toFixed(2),
+      annualNetProfit: (annualIncomeNum - annualExpensesNum).toFixed(2),
+      annualRefunds: annualRefunds.toFixed(2),
+      // Legacy fields — kept for backward compatibility
+      monthlyRevenue: monthlyPlayerRevenue,
+      totalSalaryExpenses: monthlyTrainerCashPayments,
+      totalBonuses,
     };
   }
 

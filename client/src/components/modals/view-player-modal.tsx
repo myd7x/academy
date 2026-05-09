@@ -1,3 +1,4 @@
+import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -9,15 +10,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS } from "@/lib/constants";
+import { ACTIVITIES, SUBSCRIPTION_STATUS_COLORS, PAYMENT_STATUS_COLORS } from "@/lib/constants";
 import { format } from "date-fns";
-import { User, Calendar, Phone, Mail, Activity, DollarSign, Printer, History } from "lucide-react";
+import { User, Calendar, Phone, Mail, Activity, DollarSign, Printer, History, RotateCcw } from "lucide-react";
 import DocumentManager from "@/components/ui/document-manager";
 import { LOGO_BASE64 } from "@/lib/logo-base64";
+import RefundPaymentModal from "@/components/modals/refund-payment-modal";
 
 // Payment Section Component
 function PaymentSection({ playerId }: { playerId: string | null }) {
-  const { data: currentPayments } = useQuery({
+  const [refundModalOpen, setRefundModalOpen] = React.useState(false);
+  const [selectedPayment, setSelectedPayment] = React.useState<any>(null);
+
+  const { data: currentPayments, refetch: refetchPayments } = useQuery({
     queryKey: ["/api/payments", "player", playerId],
     queryFn: async () => {
       if (!playerId) return [];
@@ -39,6 +44,37 @@ function PaymentSection({ playerId }: { playerId: string | null }) {
     enabled: !!playerId,
   });
 
+  // Fetch all refunds for this player so we can match them to payments
+  const { data: playerRefunds, refetch: refetchRefunds } = useQuery({
+    queryKey: ["/api/players", playerId, "refunds"],
+    queryFn: async () => {
+      if (!playerId) return [];
+      const response = await fetch(`/api/players/${playerId}/refunds`);
+      if (!response.ok) throw new Error('Failed to fetch refunds');
+      return response.json();
+    },
+    enabled: !!playerId,
+  });
+
+  const refundsByPayment = React.useMemo(() => {
+    const map: Record<string, any[]> = {};
+    if (Array.isArray(playerRefunds)) {
+      for (const r of playerRefunds) {
+        if (!map[r.paymentId]) map[r.paymentId] = [];
+        map[r.paymentId].push(r);
+      }
+    }
+    return map;
+  }, [playerRefunds]);
+
+  const handleRefundClick = (payment: any) => {
+    setSelectedPayment(payment);
+    setRefundModalOpen(true);
+  };
+
+  const canRefund = (p: any) =>
+    p.paymentStatus !== 'cancelled' && p.paymentStatus !== 'refunded';
+
   return (
     <div>
       <h3 className="text-lg font-medium text-gray-900 border-b pb-2 mb-3">Payments</h3>
@@ -47,31 +83,94 @@ function PaymentSection({ playerId }: { playerId: string | null }) {
           <TabsTrigger value="current">Current Period</TabsTrigger>
           <TabsTrigger value="history">Payment History</TabsTrigger>
         </TabsList>
-        
-        <TabsContent value="current" className="space-y-2">
+
+        <TabsContent value="current" className="space-y-3">
           {currentPayments && currentPayments.length > 0 ? (
-            currentPayments.map((payment: any) => (
-              <div key={payment.id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                <div>
-                  <span className="text-sm font-medium text-gray-900">${payment.amountPaid}</span>
-                  <p className="text-xs text-gray-500">{format(new Date(payment.paymentDate), 'MMM dd, yyyy')}</p>
+            currentPayments.map((payment: any) => {
+              const refunds = refundsByPayment[payment.id] ?? [];
+              const totalRefunded = refunds.reduce((s: number, r: any) => s + parseFloat(r.refundAmount), 0);
+              const isRefunded = payment.paymentStatus === 'refunded';
+              const isPartial = payment.paymentStatus === 'partially_refunded';
+
+              return (
+                <div key={payment.id} className="p-3 bg-gray-50 rounded-lg border">
+                  {/* Payment row */}
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-sm font-semibold ${
+                          isRefunded ? 'line-through text-gray-400' : 'text-gray-900'
+                        }`}>
+                          AED {parseFloat(payment.amountPaid).toFixed(2)}
+                        </span>
+                        {isRefunded && (
+                          <Badge className="bg-purple-100 text-purple-800 text-xs">↩ Refunded</Badge>
+                        )}
+                        {isPartial && (
+                          <Badge className="bg-indigo-100 text-indigo-800 text-xs">↩ Partial Refund</Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {format(new Date(payment.paymentDate), 'MMM dd, yyyy')} · {payment.paymentMethod}
+                      </p>
+                      {totalRefunded > 0 && (
+                        <p className="text-xs text-purple-600 mt-0.5">
+                          Refunded: AED {totalRefunded.toFixed(2)}
+                          {!isRefunded && ` · Remaining: AED ${(parseFloat(payment.amountPaid) - totalRefunded).toFixed(2)}`}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 ml-2 shrink-0">
+                      <Badge variant="outline" className="text-xs">{payment.paymentMethod}</Badge>
+                      {canRefund(payment) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-purple-600 hover:text-purple-800 hover:bg-purple-50"
+                          onClick={() => handleRefundClick(payment)}
+                        >
+                          <RotateCcw className="h-3 w-3 mr-1" />
+                          Refund
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Refund history for this payment */}
+                  {refunds.length > 0 && (
+                    <div className="mt-2 space-y-1.5 pl-2 border-l-2 border-purple-200">
+                      {refunds.map((r: any, i: number) => (
+                        <div key={r.id} className="flex items-start justify-between text-xs">
+                          <div>
+                            <span className="text-purple-600 font-medium">↩ Refund #{i + 1}</span>
+                            <span className="text-gray-400 ml-1">
+                              {format(new Date(r.refundDate), 'MMM dd, yyyy')}
+                            </span>
+                            <p className="text-gray-500 truncate max-w-[200px]">{r.reason}</p>
+                          </div>
+                          <span className="text-purple-700 font-bold shrink-0 ml-2">
+                            −AED {parseFloat(r.refundAmount).toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <Badge variant="outline">{payment.paymentMethod}</Badge>
-              </div>
-            ))
+              );
+            })
           ) : (
             <p className="text-sm text-gray-500 py-4 text-center">No current payments recorded</p>
           )}
         </TabsContent>
-        
+
         <TabsContent value="history" className="space-y-2">
           {paymentHistory && paymentHistory.length > 0 ? (
             paymentHistory.map((payment: any) => (
               <div key={payment.id} className="flex items-center justify-between p-2 bg-blue-50 rounded">
                 <div>
-                  <span className="text-sm font-medium text-gray-900">${payment.amountPaid}</span>
+                  <span className="text-sm font-medium text-gray-900">AED {parseFloat(payment.amountPaid).toFixed(2)}</span>
                   <p className="text-xs text-gray-500">
-                    {format(new Date(payment.paymentDate), 'MMM dd, yyyy')} 
+                    {format(new Date(payment.paymentDate), 'MMM dd, yyyy')}
                     <span className="ml-2 text-blue-600">
                       ({format(new Date(payment.subscriptionPeriodStart), 'MMM dd')} - {format(new Date(payment.subscriptionPeriodEnd), 'MMM dd, yyyy')})
                     </span>
@@ -88,6 +187,19 @@ function PaymentSection({ playerId }: { playerId: string | null }) {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Refund Modal */}
+      <RefundPaymentModal
+        open={refundModalOpen}
+        onOpenChange={(open) => {
+          setRefundModalOpen(open);
+          if (!open) {
+            refetchPayments();
+            refetchRefunds();
+          }
+        }}
+        payment={selectedPayment}
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage, ALLOWED_REFUND_METHODS } from "./storage";
 import { insertPlayerSchema, insertPaymentSchema, insertSessionSchema } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
@@ -518,6 +518,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating additional payment:", error);
       res.status(400).json({ message: error instanceof Error ? error.message : "Failed to create payment" });
+    }
+  });
+
+  // ─── Payment Refund routes ──────────────────────────────────────────────────
+
+  app.post("/api/payments/:paymentId/refund", async (req, res) => {
+    try {
+      const { paymentId } = req.params;
+      const { refundAmount, refundMethod, reason } = req.body;
+
+      // ── 1. Extract authenticated admin from session (NEVER from body) ────────
+      // Passport.js populates req.user from the session after successful login.
+      // Accepting refundedBy from the request body would allow spoofing.
+      const refundedBy: string | undefined = (req.user as any)?.id;
+
+      // ── 2. Validate refund method against strict allowlist ─────────────────
+      const normalizedMethod = (refundMethod ?? 'cash').toString().toLowerCase().trim();
+      if (!(ALLOWED_REFUND_METHODS as readonly string[]).includes(normalizedMethod)) {
+        return res.status(400).json({
+          message: `Invalid refund method '${normalizedMethod}'. Allowed values: ${ALLOWED_REFUND_METHODS.join(', ')}`,
+        });
+      }
+
+      // ── 3. Validate amount ─────────────────────────────────────────────────
+      if (!refundAmount || isNaN(parseFloat(refundAmount)) || parseFloat(refundAmount) <= 0) {
+        return res.status(400).json({ message: "refundAmount must be a positive number" });
+      }
+
+      // ── 4. Validate reason ─────────────────────────────────────────────────
+      if (!reason || reason.trim().length < 3) {
+        return res.status(400).json({ message: "Refund reason is required (min 3 characters)" });
+      }
+
+      // ── 5. Verify payment exists ───────────────────────────────────────────
+      const payment = await storage.getPayment(paymentId);
+      if (!payment) {
+        return res.status(404).json({ message: "Payment not found" });
+      }
+
+      // ── 6. Delegate to storage — playerId is derived from payment, NOT from body
+      const refund = await storage.createPaymentRefund(
+        {
+          paymentId,
+          playerId: payment.playerId,   // always server-side, never body
+          refundAmount: String(parseFloat(refundAmount)),
+          refundMethod: normalizedMethod,
+          reason: reason.trim(),
+        },
+        refundedBy,
+      );
+
+      // Return updated payment state and summary for the UI to sync
+      const updatedPayment = await storage.getPayment(paymentId);
+      const summary = await storage.getRefundSummary(paymentId);
+
+      res.status(201).json({ refund, payment: updatedPayment, summary });
+    } catch (error) {
+      console.error("Error creating refund:", error);
+      const msg = error instanceof Error ? error.message : "Failed to process refund";
+      const status = msg.includes('not found') ? 404
+                   : msg.includes('Cannot refund') || msg.includes('exceeds') ? 422
+                   : 400;
+      res.status(status).json({ message: msg });
+    }
+  });
+
+  app.get("/api/payments/:paymentId/refunds", async (req, res) => {
+    try {
+      const { paymentId } = req.params;
+      const refunds = await storage.getPaymentRefunds(paymentId);
+      const summary = await storage.getRefundSummary(paymentId);
+      res.json({ refunds, summary });
+    } catch (error) {
+      console.error("Error fetching refunds:", error);
+      res.status(500).json({ message: "Failed to fetch refunds" });
+    }
+  });
+
+  app.get("/api/players/:playerId/refunds", async (req, res) => {
+    try {
+      const { playerId } = req.params;
+      const refunds = await storage.getPlayerRefunds(playerId);
+      res.json(refunds);
+    } catch (error) {
+      console.error("Error fetching player refunds:", error);
+      res.status(500).json({ message: "Failed to fetch player refunds" });
     }
   });
 

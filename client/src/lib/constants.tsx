@@ -15,12 +15,14 @@ export const SUBSCRIPTION_PLANS = {
   annual: { label: "Annual", price: 1800, duration: 365 },
 } as const;
 
-export const PAYMENT_STATUS_COLORS = {
+export const PAYMENT_STATUS_COLORS: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800",
   completed: "bg-green-100 text-green-800",
   overdue: "bg-red-100 text-red-800",
   cancelled: "bg-gray-100 text-gray-800",
-} as const;
+  refunded: "bg-purple-100 text-purple-800",
+  partially_refunded: "bg-indigo-100 text-indigo-800",
+};
 
 export const SUBSCRIPTION_STATUS_COLORS = {
   active: "bg-green-100 text-green-800",
